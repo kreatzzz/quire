@@ -1,4 +1,5 @@
 import { engine } from "./engine/client";
+import { markOpen } from "./perf";
 import type { OpenResult, Point, Quad, Rect, RGB } from "./engine/types";
 import { putFavorite, type Favorite } from "./favorites";
 import { fileFromHandle, getRecent, patchRecent, putRecent, recentKey, type Recent } from "./recents";
@@ -69,6 +70,7 @@ export async function openFile(file: File | Blob, name = (file as File).name ?? 
   }
   if (get().tabs.length >= MAX_TABS) return toast(`Close a tab to open more (up to ${MAX_TABS})`, "warn");
 
+  markOpen();
   const id = nextTab++;
   files.set(id, { original: null, key, recent: null, handle });
   set((s) => ({ tabs: [...s.tabs, { id, name, dirty: false }] }));

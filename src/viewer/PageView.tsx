@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { engine } from "../engine/client";
+import { markPaint } from "../perf";
 import type { AnnotInfo, LinkInfo, WidgetInfo } from "../engine/types";
 import { useStore } from "../store";
 import { AnnotPopover } from "./AnnotPopover";
@@ -34,6 +35,7 @@ function draw(canvas: HTMLCanvasElement | null, bmp: ImageBitmap) {
   canvas.height = bmp.height;
   canvas.getContext("2d")!.drawImage(bmp, 0, 0);
   bmp.close();
+  markPaint();
 }
 
 export const PageView = memo(function PageView({ index, left, top, width, height, scale, region }: Props) {
