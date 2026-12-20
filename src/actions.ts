@@ -2,6 +2,7 @@ import { engine } from "./engine/client";
 import { markOpen } from "./perf";
 import type { OpenResult, Point, Quad, Rect, RGB } from "./engine/types";
 import { putFavorite, type Favorite } from "./favorites";
+import { refreshAfterHistory } from "./organize/actions";
 import { fileFromHandle, getRecent, patchRecent, putRecent, recentKey, type Recent } from "./recents";
 import { bumpPages, dropSnapshot, get, set, setFor, swapTab, tabState, toast, viewer } from "./store";
 
@@ -491,11 +492,13 @@ export async function undo() {
   await engine.undo();
   set({ selected: null });
   await afterEdit("all");
+  await refreshAfterHistory();
 }
 
 export async function redo() {
   await engine.redo();
   await afterEdit("all");
+  await refreshAfterHistory();
 }
 
 // Resolves false when nothing was written (no document, or the picker was cancelled).

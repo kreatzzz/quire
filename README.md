@@ -21,6 +21,8 @@ A lightweight PDF viewer built on MuPDF, the engine behind SumatraPDF. It has Su
 - **Favorites (from Sumatra):** name a page with ⌘/Ctrl D; the Favorites panel and the home screen list them by document and reopen the file at that page.
 - **Themes:** Auto, Light or Dark appearance, six accent colours, and page themes (Original, Paper, Calm, Night).
 - **Navigation:** search with result previews, an outline, thumbnails, document info and permissions, and a command palette (⌘K).
+- **Organize pages:** in the Pages panel, select thumbnails (click, Shift-click, ⌘/Ctrl-click, ⌘/Ctrl A) and drag them to reorder. Right-click for rotate, duplicate, delete, extract to a new tab, crop, and insert a blank page or another PDF's pages. Every change is one undo step. The first page change to a signed document says how many signatures it will invalidate.
+- **Combine, split, reduce:** combine several PDFs into one (in a new tab); split by every N pages, page ranges or top-level bookmarks into a chosen folder (or downloads); save a reduced copy with before and after sizes. All in the palette and the Pages panel's ⋯ menu.
 
 ## Run
 
@@ -82,6 +84,10 @@ bun run bench --no-build   # reuse dist/
 | `i` | Night pages on or off |
 | `V` `H` `U` `T` `D` `S` `R` | Select, pan, highlight, note, draw, sign, redact |
 | ⌘/Ctrl Z, ⇧Z | Undo, redo |
+| ⌘/Ctrl [ / ], Ctrl ⇧− / ⇧+ | Rotate the selected pages (or the current page) left / right |
+| Delete or ⌫ in the Pages panel | Delete the selected pages (asks first for five or more) |
+| ⌘/Ctrl A, arrows, Esc in the Pages panel | Select all, move the selection (Shift extends), clear it |
+| Enter / Esc while cropping | Crop / cancel |
 | Esc | Close a menu, clear the selection, return to Select, then close the panel |
 
 ## Layout
@@ -94,6 +100,7 @@ src/viewer/               virtualized pages, tiles, selection, tools, form field
 src/ui/                   chrome: top bar, view menu, rail, panels, dock, palette, signature pad
 src/recents.ts            recent files and reading positions (IndexedDB)
 src/favorites.ts          named pages, beside recents in the same database
+src/organize/             page organizer: worker ops (engine.ts), actions, Pages panel menu, lazy sheets
 fixtures/make_fixtures.py builds sample, signed, modified and tampered PDFs (uv run)
 scripts/*-check.ts        headless engine checks (bun scripts/engine-check.ts <pdf>)
 ```
@@ -102,7 +109,7 @@ scripts/*-check.ts        headless engine checks (bun scripts/engine-check.ts <p
 
 - Signatures are verified against certificates you trust on this device. Quire ships no root store, so a CA-issued signature shows "Identity not verified" until you trust its root or the signer. Revocation (OCSP/CRL) is not checked.
 - Creating certificate-based digital signatures needs a private key and is not implemented yet. Drawn signatures are ink annotations.
-- Rotation (Sumatra's Ctrl+Shift+−/+) is not implemented yet.
+- Page rotation, reordering and other page edits change what signers signed, so they invalidate existing signatures. Combining keeps pages but not bookmarks; extracted and split files keep only their pages.
 - Up to 16 tabs. Background tabs keep only their MuPDF document and bytes (no page caches or bitmaps), so memory grows with file size, not with pages read.
 - Browsers keep Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+Shift+T for their own tabs (installed web apps may too), so in a browser use ⌘/Ctrl O, the palette or the tab strip. The desktop app receives them all.
 - Recent files reopen without a prompt only in Chromium browsers, which can keep file handles. Elsewhere, clicking a recent file asks you to pick it again.

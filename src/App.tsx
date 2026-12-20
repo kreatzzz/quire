@@ -12,6 +12,8 @@ import { PasswordPrompt, Toast } from "./ui/Overlays";
 import { PANEL_WIDTH, Rail, Sidebar } from "./ui/Sidebar";
 import { SignaturePad } from "./ui/SignaturePad";
 import { TabSheets } from "./ui/TabSheets";
+import { OrganizeHost } from "./organize/Host";
+import { rotatePages } from "./organize/actions";
 import { TopBar } from "./ui/TopBar";
 import { copySelection } from "./viewer/SelectionBar";
 import { Viewer } from "./viewer/Viewer";
@@ -66,6 +68,10 @@ function onKey(e: KeyboardEvent, openPicker: () => void) {
 
   // Tabs: Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+PageDown / PageUp, as in browsers.
   if (e.ctrlKey && (k === "tab" || k === "pagedown" || k === "pageup")) return run(() => cycleTab(k === "pageup" || (k === "tab" && e.shiftKey) ? -1 : 1));
+
+  // Rotate: ⌘/Ctrl [ and ], or Sumatra's Ctrl+Shift+Minus / Plus (by key position, since Shift changes the character).
+  if (ready && mod && (k === "[" || k === "]" || (e.shiftKey && (e.code === "Minus" || e.code === "Equal"))))
+    return run(() => void rotatePages(k === "]" || e.code === "Equal" ? 90 : -90));
 
   if (mod) {
     const map: Record<string, () => void> = {
@@ -310,6 +316,7 @@ export function App() {
       <CommandPalette onOpen={openPicker} />
       <SignaturePad />
       <TabSheets />
+      <OrganizeHost />
       <AppSheetHost />
       <Toast />
     </main>

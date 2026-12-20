@@ -4,6 +4,7 @@ import { get, set, toast, viewer, type Layout, type Panel, type Paper } from "..
 import { saveSignature } from "../viewer/signature";
 import { chooseTool, setZoom, TOOLS, zoomStep } from "./Dock";
 import { MOD } from "./IconButton";
+import { organizeCommands } from "../organize/commands";
 
 export interface Command {
   id: string;
@@ -103,5 +104,6 @@ export function commands(openFile: () => void): Command[] {
         if (name !== null) localStorage.setItem("quire:author", name.trim());
       },
     },
+    ...organizeCommands(),
   ];
 }

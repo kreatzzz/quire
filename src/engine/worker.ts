@@ -22,6 +22,7 @@ import type {
   WorkerResponse,
 } from "./types";
 import type { RawSignature } from "./signatures";
+import { combinePdfs, organizeApi } from "../organize/engine";
 
 // The ACTIVE document. Each open tab has a slot; `activate` swaps these
 // variables, so every api method works on whichever tab the UI shows.
@@ -363,9 +364,29 @@ function ready(): OpenResult {
   return { kind: "ok", info: describe() };
 }
 
+// Page organizing (src/organize/engine.ts) reaches the active document through this.
+const organize = organizeApi({
+  pdf: () => {
+    if (!pdf) throw new Error("Only PDF documents can be organized.");
+    return pdf;
+  },
+  edit,
+  restructured: () => {
+    dropCaches();
+    pageCount = doc!.countPages();
+    stash();
+    return describe();
+  },
+  fromPage,
+  size: () => bytes.length,
+});
+
 // ---------- API ----------
 
 const api = {
+  ...organize,
+  combine: combinePdfs,
+
   // Opens into slot `id` (default: the active one, replacing its document).
   // It never changes which document is active; the UI calls `activate`.
   async open(buffer: ArrayBuffer, id = active): Promise<OpenResult> {
