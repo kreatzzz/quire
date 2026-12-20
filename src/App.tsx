@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { closeDocument, currentRecent, cycleTab, deleteAnnot, openFile, pickFile, present, print, redo, reopenClosedTab, save, stepHit, stopPresenting, toggleFullscreen, undo } from "./actions";
 import { patchRecent } from "./recents";
+import { onOpenFiles } from "./native";
 import { get, set, subscribe, tabState, useStore, viewer } from "./store";
+import { AppSheetHost } from "./ui/AppSheetHost";
 import { CommandPalette } from "./ui/CommandPalette";
 import { openPanel } from "./ui/commands";
 import { chooseTool, cycleFit, Dock, setZoom, TOOLS, zoomStep } from "./ui/Dock";
@@ -192,7 +194,11 @@ export function App() {
   useEffect(() => {
     const lq = (window as unknown as { launchQueue?: { setConsumer: (fn: (p: { files: FileSystemFileHandle[] }) => void) => void } }).launchQueue;
     lq?.setConsumer(async ({ files }) => {
-      if (files[0]) void openFile(await files[0].getFile(), files[0].name, files[0]);
+      for (const h of files) await openFile(await h.getFile(), h.name, h);
+    });
+    // Desktop app: the same, for files the OS hands to the native shell.
+    return onOpenFiles(async (files) => {
+      for (const f of files) await openFile(f, f.name);
     });
   }, []);
 
@@ -304,6 +310,7 @@ export function App() {
       <CommandPalette onOpen={openPicker} />
       <SignaturePad />
       <TabSheets />
+      <AppSheetHost />
       <Toast />
     </main>
   );

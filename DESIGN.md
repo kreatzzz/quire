@@ -167,6 +167,7 @@ Plain verbs, short sentences, sentence case. Signature states say what happened 
 - **Sheets.** Small glass cards that drop just below the top bar over a faint scrim: "Save changes…?" (Don't Save on the left, Cancel, Save…) and "Add to Favorites" (a name field whose placeholder is the page label).
 - **Favorites panel.** Text only, grouped by document with the current one first. A row is the name (or "Page n"), with the page label in tertiary ink when named; rename and remove appear on hover. The home screen repeats favorites as a compact text grid under Recent, only when there are any.
 - **Command palette.** Spotlight-sized, with a 20px query; the selected row is filled with the accent.
+- **Make Quire your PDF app.** A sheet like the signature pad, text only. Install status in one plain line (or an Install capsule when the browser offers it), then an OS segmented control with three numbered steps. It is honest about browsers: file handling needs Chrome or Edge. It opens from the palette and from a quiet tertiary link at the foot of the home screen, never from a banner.
 
 ## Do's and Don'ts
 

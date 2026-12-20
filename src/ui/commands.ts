@@ -1,3 +1,4 @@
+import { openAppSheet } from "../pwa";
 import { applyRedactions, closeDocument, cycleTab, present, print, redo, reopenClosedTab, save, toggleFullscreen, undo } from "../actions";
 import { get, set, toast, viewer, type Layout, type Panel, type Paper } from "../store";
 import { saveSignature } from "../viewer/signature";
@@ -34,6 +35,7 @@ export function commands(openFile: () => void): Command[] {
           { id: "prev-tab", title: "Previous tab", group: "File", shortcut: "Ctrl+⇧Tab", run: () => cycleTab(-1) },
         ]
       : []),
+    { id: "default-app", title: "Make Quire your PDF app…", group: "File", run: () => openAppSheet() },
     { id: "undo", title: "Undo", group: "Edit", shortcut: `${MOD}Z`, needsDoc: true, run: () => void undo() },
     { id: "redo", title: "Redo", group: "Edit", shortcut: `${MOD}⇧Z`, needsDoc: true, run: () => void redo() },
     { id: "redact", title: "Apply redactions", group: "Edit", needsDoc: true, run: () => void applyRedactions() },

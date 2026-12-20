@@ -1,0 +1,84 @@
+// The desktop (Tauri) bridge. In a browser this file is all that loads: the Tauri
+// packages are imported dynamically, only when running inside the desktop app.
+
+export const isNative = "__TAURI_INTERNALS__" in window;
+
+const tauri = () =>
+  Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event"), import("@tauri-apps/plugin-fs"), import("@tauri-apps/plugin-dialog")]).then(
+    ([core, event, fs, dialog]) => ({ core, event, fs, dialog }),
+  );
+
+const baseName = (path: string) => path.split(/[\\/]/).pop() ?? "Untitled.pdf";
+
+export async function readFile(path: string): Promise<File> {
+  const { fs } = await tauri();
+  const bytes = await fs.readFile(path);
+  return new File([bytes], baseName(path), { type: "application/pdf" });
+}
+
+// Native save dialog. Resolves false when cancelled.
+export async function saveFile(data: Uint8Array | Blob, suggestedName: string): Promise<boolean> {
+  const { fs, dialog } = await tauri();
+  const path = await dialog.save({ defaultPath: suggestedName, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+  if (!path) return false;
+  await fs.writeFile(path, data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data);
+  return true;
+}
+
+// CORS-free fetch for revocation (OCSP/CRL) and timestamp requests. Plain fetch on the web.
+export async function fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  if (!isNative) return window.fetch(input, init);
+  const http = await import("@tauri-apps/plugin-http");
+  return http.fetch(input, init);
+}
+
+// Files the OS asks us to open: at launch, from a second launch, or macOS "Open With".
+// The Rust side queues their paths and pings us; we drain the queue on each ping.
+export function onOpenFiles(cb: (files: File[]) => void): () => void {
+  if (!isNative) return () => {};
+  let stop: (() => void) | null = null;
+  let cancelled = false;
+  void tauri().then(async ({ core, event }) => {
+    const drain = async () => {
+      const paths = await core.invoke<string[]>("take_opened_files");
+      if (paths.length) cb(await Promise.all(paths.map(readFile)));
+    };
+    const unlisten = await event.listen("open-files", () => void drain());
+    if (cancelled) return unlisten();
+    stop = unlisten;
+    await drain();
+  });
+  return () => {
+    cancelled = true;
+    stop?.();
+  };
+}
+
+if (isNative) {
+  type SavePicker = (o: { suggestedName?: string }) => Promise<FileSystemFileHandle>;
+  const w = window as unknown as { showSaveFilePicker?: SavePicker };
+  // The webview has no File System Access API, so back the save picker with a native dialog.
+  // Existing save code then works unchanged.
+  w.showSaveFilePicker = async ({ suggestedName = "Untitled.pdf" }) => {
+    const { fs, dialog } = await tauri();
+    const path = await dialog.save({ defaultPath: suggestedName, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+    if (!path) throw new DOMException("Save cancelled", "AbortError");
+    const parts: BlobPart[] = [];
+    const writable = {
+      write: async (d: BlobPart) => void parts.push(d),
+      close: async () => fs.writeFile(path, new Uint8Array(await new Blob(parts).arrayBuffer())),
+    };
+    return { kind: "file", name: baseName(path), createWritable: async () => writable } as unknown as FileSystemFileHandle;
+  };
+
+  // Links in documents open in the default browser, not in a new webview.
+  const open = window.open.bind(window);
+  window.open = (url, ...rest) => {
+    const href = url?.toString() ?? "";
+    if (/^(https?|mailto):/i.test(href)) {
+      void import("@tauri-apps/plugin-opener").then((o) => o.openUrl(href));
+      return null;
+    }
+    return open(url, ...rest);
+  };
+}

@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { lastSession, openFavorite, openRecent, restoreSession } from "../actions";
 import { favoriteTitle, useFavorites } from "../favorites";
+import { openAppSheet } from "../pwa";
 import { listRecents, removeRecent, type Recent } from "../recents";
 import { MOD } from "./IconButton";
 
@@ -137,6 +138,9 @@ export function EmptyState({ onOpen, error }: { onOpen: () => void; error: strin
             </div>
           </section>
         )}
+        <button onClick={() => openAppSheet()} className="mt-14 text-[12px] text-ink-3 transition-colors hover:text-ink-2">
+          Make Quire your PDF app
+        </button>
       </div>
     </div>
   );

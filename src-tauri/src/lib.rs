@@ -1,0 +1,88 @@
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, Url};
+use tauri_plugin_fs::FsExt;
+
+/// PDF paths the OS asked us to open that the frontend hasn't taken yet.
+/// Queuing (rather than putting paths in the event) means files passed at
+/// launch aren't lost before the page has registered its listener.
+#[derive(Default)]
+struct Pending(Mutex<Vec<String>>);
+
+#[tauri::command]
+fn take_opened_files(pending: tauri::State<Pending>) -> Vec<String> {
+    std::mem::take(&mut *pending.0.lock().unwrap())
+}
+
+fn queue(app: &AppHandle, paths: Vec<PathBuf>) {
+    let paths: Vec<PathBuf> = paths
+        .into_iter()
+        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")))
+        .collect();
+    if paths.is_empty() {
+        return;
+    }
+    // Let the frontend read exactly these files, and nothing else on disk.
+    let scope = app.fs_scope();
+    {
+        let mut pending = app.state::<Pending>().0.lock().unwrap();
+        for p in paths {
+            let _ = scope.allow_file(&p);
+            pending.push(p.to_string_lossy().into_owned());
+        }
+    }
+    let _ = app.emit("open-files", ());
+}
+
+/// Windows and Linux pass files as arguments: plain paths, or file:// URIs from some launchers.
+fn argv_paths(args: &[String], cwd: &Path) -> Vec<PathBuf> {
+    args.iter()
+        .skip(1)
+        .filter(|a| !a.starts_with('-'))
+        .filter_map(|a| match Url::parse(a) {
+            Ok(u) if u.scheme() == "file" => u.to_file_path().ok(),
+            _ => Some(cwd.join(a)),
+        })
+        .collect()
+}
+
+fn focus(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        // Must be first: a second launch forwards its files here and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            queue(app, argv_paths(&argv, Path::new(&cwd)));
+            focus(app);
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(Pending::default())
+        .invoke_handler(tauri::generate_handler![take_opened_files])
+        .setup(|app| {
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let args: Vec<String> = std::env::args().collect();
+            queue(app.handle(), argv_paths(&args, &cwd));
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while starting Quire")
+        .run(|app, event| {
+            // macOS delivers files (Finder "Open With", double-click) as an event, not argv.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = event {
+                queue(app, urls.into_iter().filter_map(|u| u.to_file_path().ok()).collect());
+                focus(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
+}
