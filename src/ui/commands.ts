@@ -2,6 +2,7 @@ import { openAppSheet } from "../pwa";
 import { applyRedactions, closeDocument, cycleTab, present, print, redo, reopenClosedTab, save, toggleFullscreen, undo } from "../actions";
 import { get, set, toast, viewer, type Layout, type Panel, type Paper } from "../store";
 import { saveSignature } from "../viewer/signature";
+import { openSigning } from "../signing/state";
 import { chooseTool, setZoom, TOOLS, zoomStep } from "./Dock";
 import { MOD } from "./IconButton";
 import { organizeCommands } from "../organize/commands";
@@ -86,6 +87,9 @@ export function commands(openFile: () => void): Command[] {
     })),
     ...TOOLS.map((t) => ({ id: `tool-${t.id}`, title: `${t.label} tool`, group: "Tools", shortcut: t.key, needsDoc: true, run: () => chooseTool(t.id) })),
     { id: "draw-sig", title: "Draw a new signature", group: "Tools", run: () => set({ signaturePad: true }) },
+    { id: "digital-sign", title: "Sign with digital ID…", group: "Tools", needsDoc: true, run: () => openSigning("sign") },
+    { id: "digital-ids", title: "Manage digital IDs…", group: "Tools", run: () => openSigning("ids") },
+    { id: "trust", title: "Trust settings (trusted certificates, EU Trusted List)…", group: "Tools", run: () => openSigning("trust") },
     {
       id: "clear-sig",
       title: "Forget saved signature",

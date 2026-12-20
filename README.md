@@ -10,6 +10,11 @@ A lightweight PDF viewer built on MuPDF, the engine behind SumatraPDF. It has Su
   - DocMDP certification level
   - whether the document changed after signing, with a **View signed version** action that opens the exact bytes the signer saw
   - per-device trusted certificates
+  - trust from the **EU Trusted List** (on by default, built into `public/trust/` by `bun scripts/build-trust.ts`, loaded only when verifying), with key usage and extended key usage checks; each signature says where its trust comes from
+  - **revocation** from OCSP responses and CRLs embedded in the document (DSS or the signature), with optional online OCSP/CRL checks in Trust settings
+  - RFC 3161 signature timestamps give the validation time; document timestamps (ETSI.RFC3161) are recognised
+- **Digital signatures:** sign with a digital ID (PAdES, ETSI.CAdES.detached, signing-certificate-v2) in an empty signature field or a box you drag. The appearance shows your name, date, reason and location, and can include your drawn signature. Optional certification (DocMDP) and a timestamp server (PAdES B-T). Each signature is an incremental update, so earlier signatures stay valid.
+- **Digital IDs:** import a .p12/.pfx (including legacy 3DES/RC2 files) or create a self-signed RSA-2048 or ECDSA P-256 ID. The private key is non-extractable and stays in this browser (IndexedDB); a .p12 backup can be saved when the ID is created. Trust settings manage the certificates you trust (.cer, .crt, .pem, .p7b).
 - **Forms:** text fields, checkboxes, radio buttons and choice fields.
 - **Comments:** highlight, underline, strike-out, sticky notes and freehand ink, with undo and redo.
 - **Fill & sign:** draw your signature once, then place it anywhere or in an empty signature field.
@@ -100,6 +105,8 @@ src/viewer/               virtualized pages, tiles, selection, tools, form field
 src/ui/                   chrome: top bar, view menu, rail, panels, dock, palette, signature pad
 src/recents.ts            recent files and reading positions (IndexedDB)
 src/favorites.ts          named pages, beside recents in the same database
+src/engine/{pki,trust,revocation,sign,ids}.ts  certificate paths, EU list, OCSP/CRL, PAdES signing, digital IDs (lazy)
+src/signing/              digital-signing sheets, ID store, trust settings (lazy)
 src/organize/             page organizer: worker ops (engine.ts), actions, Pages panel menu, lazy sheets
 fixtures/make_fixtures.py builds sample, signed, modified and tampered PDFs (uv run)
 scripts/*-check.ts        headless engine checks (bun scripts/engine-check.ts <pdf>)
@@ -107,8 +114,11 @@ scripts/*-check.ts        headless engine checks (bun scripts/engine-check.ts <p
 
 ## Limits
 
-- Signatures are verified against certificates you trust on this device. Quire ships no root store, so a CA-issued signature shows "Identity not verified" until you trust its root or the signer. Revocation (OCSP/CRL) is not checked.
-- Creating certificate-based digital signatures needs a private key and is not implemented yet. Drawn signatures are ink annotations.
+- Signatures are verified against certificates you trust on this device and the EU Trusted List. Adobe's AATL is not included: Adobe distributes it only to Acrobat and Reader, and no licence allows redistributing it. A signature from another CA shows "Identity not verified" until you trust its root.
+- The EU list is stored as key hashes, so the anchor certificate must be in the signature or the DSS (or fetched through AIA when online checks are on). The list's own XML signatures are not verified when it is built. Only a synthetic EU entry has been tested, not a real qualified signature.
+- Online revocation and timestamp servers usually block browser requests (CORS); then Quire says "Couldn't check online". The desktop app is not blocked.
+- Smart cards and USB tokens are not supported (the `Signer` interface leaves room for them). A digital ID's backup can only be saved when it is created. PBMAC1-protected .p12 files skip the MAC check.
+- The signature appearance uses Helvetica (WinAnsi), so non-Latin characters show as "?". New signature boxes on rotated pages are not rotated.
 - Page rotation, reordering and other page edits change what signers signed, so they invalidate existing signatures. Combining keeps pages but not bookmarks; extracted and split files keep only their pages.
 - Up to 16 tabs. Background tabs keep only their MuPDF document and bytes (no page caches or bitmaps), so memory grows with file size, not with pages read.
 - Browsers keep Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+Shift+T for their own tabs (installed web apps may too), so in a browser use ⌘/Ctrl O, the palette or the tab strip. The desktop app receives them all.

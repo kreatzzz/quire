@@ -2,52 +2,48 @@ import { ChevronRight, LocateFixed, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { openRevision, trustCertificate, trustedCerts, untrustCertificate, verify } from "../../actions";
 import { engine } from "../../engine/client";
-import type { CertSummary, Rect, SignatureReport } from "../../engine/types";
+import type { CertSummary, Rect, Revocation, SignatureReport } from "../../engine/types";
+import { openSigning } from "../../signing/state";
 import { set, useStore, viewer } from "../../store";
-import { fmtDate, headline, worst, type Verdict } from "../sigStatus";
+import { ActionRow, Check, Group, Row, type Tone } from "../Rows";
+import { fmtDate, headline, revokedBeforeSigning, worst, type Verdict } from "../sigStatus";
 import { PanelHeader } from "./PanelHeader";
 
 const dayFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-type Tone = "ok" | "warn" | "bad" | "muted";
-// Fine reads as quiet grey; only problems get colour.
-const TONE_TEXT: Record<Tone, string> = { ok: "text-ink-2", warn: "text-warn-text", bad: "text-bad", muted: "text-ink-2" };
-
 const HEADLINE_TEXT: Record<Verdict, string> = { valid: "text-ink", caution: "text-warn-text", invalid: "text-bad" };
 
-// An iOS Settings-style inset group.
-function Group({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`overflow-hidden rounded-[12px] bg-surface shadow-[0_0_0_0.5px_var(--line)] ${className}`}>{children}</div>;
+function identity(s: SignatureReport): { value: string; tone: Tone; detail?: string } {
+  const c = s.certificate!;
+  if (s.trust === "trusted") return { value: "Trusted", tone: "ok", detail: [s.trustSource ?? c.organization ?? c.issuer, s.trustNote].filter(Boolean).join(". ") };
+  if (s.trust === "untrusted") return { value: "Not trusted", tone: "bad", detail: [s.trustNote, s.trustSource].filter(Boolean).join(" ") };
+  return {
+    value: "Not verified",
+    tone: "warn",
+    detail: c.selfSigned ? "Self-signed. Trust it only if it came from the signer." : `${c.issuer} isn't in your trusted certificates or the EU Trusted List.`,
+  };
 }
 
-// Rows separate with an inset hairline, like UIKit.
-const ROW = "relative px-3.5 py-2.5 [&+&]:before:absolute [&+&]:before:top-0 [&+&]:before:right-0 [&+&]:before:left-3.5 [&+&]:before:h-px [&+&]:before:bg-line";
-function Row({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`${ROW} flex items-center gap-3 ${className}`}>{children}</div>;
+function revocation(r: Revocation, s: SignatureReport): { value: string; tone: Tone; detail?: string } {
+  switch (r.status) {
+    case "good":
+      return { value: "Not revoked", tone: "ok", detail: r.source === "online" ? "Checked online." : "Checked with data saved in the document." };
+    case "revoked":
+      return { value: r.revokedAt ? `Revoked ${dayFmt.format(r.revokedAt)}` : "Revoked", tone: revokedBeforeSigning(s) ? "bad" : "warn", detail: r.detail };
+    case "unknown":
+      return { value: "Couldn't check", tone: "warn", detail: r.detail };
+    default:
+      return { value: "Not checked", tone: "muted", detail: r.detail };
+  }
 }
 
-// Label on the left, finding on the right, explanation underneath.
-function Check({ label, value, tone, detail }: { label: string; value: string; tone: Tone; detail?: string }) {
-  return (
-    <div className={ROW}>
-      <div className="flex items-baseline gap-3 text-[13.5px]">
-        <span className="text-ink">{label}</span>
-        <span className={`min-w-0 flex-1 truncate text-right ${TONE_TEXT[tone]}`}>{value}</span>
-      </div>
-      {detail && <p className="mt-0.5 text-[12px] leading-snug text-ink-2">{detail}</p>}
-    </div>
-  );
-}
-
-function ActionRow({ children, onClick, expanded }: { children: React.ReactNode; onClick: () => void; expanded?: boolean }) {
-  return (
-    <button onClick={onClick} aria-expanded={expanded} className="block w-full text-left transition-colors hover:bg-surface-2 active:bg-surface-3">
-      <Row>
-        <span className="flex-1 text-[13.5px] text-accent">{children}</span>
-        <ChevronRight size={15} strokeWidth={2} className={`text-ink-3 transition-transform duration-300 ease-spring ${expanded ? "rotate-90" : ""}`} />
-      </Row>
-    </button>
-  );
+function timeRow(s: SignatureReport): { value: string; tone: Tone; detail?: string } {
+  const t = s.tsa;
+  if (!t) return { value: "Signer's computer", tone: "muted" };
+  if (!t.verified) return { value: "Timestamp invalid", tone: "bad", detail: "The timestamp doesn't match this signature, so the signer's clock is used." };
+  return t.trusted
+    ? { value: "Timestamp authority", tone: "muted", detail: `${fmtDate(t.time)} · ${t.tsa}${t.trustSource?.startsWith("EU") ? ` · ${t.trustSource}` : ""}` }
+    : { value: "Timestamp not verified", tone: "warn", detail: `${t.tsa} isn't in your trusted certificates or the EU Trusted List.` };
 }
 
 function CertChain({ chain, s }: { chain: CertSummary[]; s: SignatureReport }) {
@@ -97,7 +93,7 @@ function SignatureCard({ s, versions }: { s: SignatureReport; versions: number }
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-medium text-ink">{s.signer}</p>
             <p className="truncate text-[12px] text-ink-2" title={fmtDate(when)}>
-              Signed {when ? dayFmt.format(when) : "—"}
+              {s.kind === "timestamp" ? "Document timestamp" : "Signed"} {when ? dayFmt.format(when) : "—"}
             </p>
           </div>
           {s.page !== null && (
@@ -128,21 +124,12 @@ function SignatureCard({ s, versions }: { s: SignatureReport; versions: number }
         ) : (
           <Check label="Contents" value="Can't be checked" tone="muted" detail={s.problems[0]} />
         )}
-        {s.certificate &&
-          (s.trust === "trusted" ? (
-            <Check label="Identity" value="Trusted" tone="ok" detail={s.certificate.organization ?? s.certificate.issuer} />
-          ) : (
-            <Check
-              label="Identity"
-              value="Not verified"
-              tone="warn"
-              detail={s.certificate.selfSigned ? "Self-signed. Trust it only if it came from the signer." : `${s.certificate.issuer} isn't in your trusted list.`}
-            />
-          ))}
+        {s.certificate && <Check label="Identity" {...identity(s)} />}
         {s.certificate && (
           <Check label="Certificate" value={s.certValidAtSigning ? "Valid when signed" : "Expired when signed"} tone={s.certValidAtSigning ? "ok" : "bad"} />
         )}
-        <Check label="Time" value={s.timestamp ? "Timestamp authority" : "Signer's computer"} tone="muted" />
+        {s.certificate && s.revocation && <Check label="Revocation" {...revocation(s.revocation, s)} />}
+        {s.kind !== "timestamp" && <Check label="Time" {...timeRow(s)} />}
         {s.certified && (
           <Check
             label="Certified"
@@ -245,6 +232,14 @@ export function SignaturesPanel() {
             <p className="mt-1 text-[12.5px] text-ink-2">Signed PDFs are checked as soon as you open them.</p>
           </div>
         )}
+
+        <section>
+          <Group>
+            <ActionRow onClick={() => openSigning("sign")}>Sign with digital ID…</ActionRow>
+            <ActionRow onClick={() => openSigning("ids")}>Digital IDs…</ActionRow>
+            <ActionRow onClick={() => openSigning("trust")}>Trust settings…</ActionRow>
+          </Group>
+        </section>
 
         {empty.length > 0 && (
           <section>

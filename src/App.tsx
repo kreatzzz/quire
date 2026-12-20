@@ -4,6 +4,7 @@ import { patchRecent } from "./recents";
 import { onOpenFiles } from "./native";
 import { get, set, subscribe, tabState, useStore, viewer } from "./store";
 import { AppSheetHost } from "./ui/AppSheetHost";
+import { SigningHost } from "./signing/SigningHost";
 import { CommandPalette } from "./ui/CommandPalette";
 import { openPanel } from "./ui/commands";
 import { chooseTool, cycleFit, Dock, setZoom, TOOLS, zoomStep } from "./ui/Dock";
@@ -318,6 +319,7 @@ export function App() {
       <TabSheets />
       <OrganizeHost />
       <AppSheetHost />
+      <SigningHost />
       <Toast />
     </main>
   );

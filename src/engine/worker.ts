@@ -16,12 +16,15 @@ import type {
   RGB,
   SearchHit,
   SignatureReport,
+  CertInfo,
+  SignSpec,
+  VerifyOptions,
   WidgetInfo,
   WidgetKind,
   WorkerRequest,
   WorkerResponse,
 } from "./types";
-import type { RawSignature } from "./signatures";
+import type { DssData, RawSignature } from "./signatures";
 import { combinePdfs, organizeApi } from "../organize/engine";
 
 // The ACTIVE document. Each open tab has a slot; `activate` swaps these
@@ -278,6 +281,21 @@ function readRawSignatures(): RawSignature[] {
     });
   }
   return raws;
+}
+
+// The document security store (PAdES LTV): certificates, OCSP responses and CRLs.
+function readDss(): DssData {
+  const out: DssData = { certs: [], ocsps: [], crls: [] };
+  const dss = pdf?.getTrailer().get("Root", "DSS");
+  if (!dss?.isDictionary()) return out;
+  for (const [key, list] of [["Certs", out.certs], ["OCSPs", out.ocsps], ["CRLs", out.crls]] as const) {
+    const arr = dss.get(key);
+    for (let i = 0; arr.isArray() && i < arr.length; i++) {
+      const st = arr.get(i);
+      if (st.isStream()) list.push(safe(() => st.readStream().asUint8Array().slice(), new Uint8Array()));
+    }
+  }
+  return out;
 }
 
 // ---------- annotations & widgets ----------
@@ -657,11 +675,47 @@ const api = {
     return pdf.saveToBuffer(incremental ? "incremental" : "garbage,compress").asUint8Array().slice();
   },
 
-  async signatures(trusted: string[]): Promise<SignatureReport[]> {
+  // `opts` may be the older list of trusted certificates.
+  async signatures(opts: VerifyOptions | string[]): Promise<SignatureReport[]> {
     const raws = readRawSignatures();
     if (!raws.length) return [];
     const { verifySignatures } = await import("./signatures");
-    return verifySignatures(bytes, raws, trusted);
+    return verifySignatures(bytes, raws, opts, readDss());
+  },
+
+  // ---------- trust store & signing (src/engine/trust.ts, sign.ts, ids.ts) ----------
+
+  async describeCerts(ders: string[]): Promise<CertInfo[]> {
+    return (await import("./signatures")).describeCerts(ders);
+  },
+
+  async readCertFile(file: Uint8Array): Promise<CertInfo[]> {
+    return (await import("./signatures")).readCertFile(file);
+  },
+
+  // Step 1 of signing: returns the bytes the Signer must sign.
+  async signPrepare(spec: SignSpec): Promise<{ tbs: Uint8Array }> {
+    if (!pdf) throw new Error("Only PDF documents can be signed.");
+    const base = safe(() => pdf!.hasUnsavedChanges(), false) ? pdf.saveToBuffer("incremental").asUint8Array().slice() : bytes;
+    return (await import("./sign")).prepare(base, spec);
+  },
+
+  // Step 2: embeds the signature and returns the signed file (the caller reopens it).
+  async signFinish(signature: Uint8Array, relay = false): Promise<Uint8Array> {
+    (await import("./net")).setRelay(relay);
+    return (await import("./sign")).finish(signature);
+  },
+
+  async createCertificate(publicKey: CryptoKey, privateKey: CryptoKey, who: { name: string; email?: string; org?: string }): Promise<string> {
+    return (await import("./ids")).createCertificate(publicKey, privateKey, who);
+  },
+
+  async importP12(file: Uint8Array, password: string): Promise<{ chain: string[]; key: CryptoKey; keyAlg: "RSA" | "EC"; name: string }> {
+    return (await import("./ids")).importP12(file, password);
+  },
+
+  async exportP12(key: CryptoKey, chain: string[], password: string, name: string): Promise<Uint8Array> {
+    return (await import("./ids")).exportP12(key, chain, password, name);
   },
 
   async signatureFields(): Promise<{ page: number; rect: Rect; field: string }[]> {

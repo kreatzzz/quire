@@ -2,10 +2,17 @@ import type { SignatureReport } from "../engine/types";
 
 export type Verdict = "valid" | "caution" | "invalid";
 
+// Revoked at or before the moment the signature was validated at.
+export const revokedBeforeSigning = (s: SignatureReport) =>
+  s.revocation?.status === "revoked" && (s.revocation.revokedAt === undefined || s.revocation.revokedAt <= (s.validatedAt ?? Infinity));
+
 // One word per signature, in the same spirit as Acrobat's green / yellow / red.
 export function verdict(s: SignatureReport): Verdict {
-  if (s.integrity !== "intact") return "invalid";
+  if (s.integrity !== "intact" || revokedBeforeSigning(s)) return "invalid";
   if (s.trust !== "trusted" || !s.certValidAtSigning || !s.coversWholeFile) return "caution";
+  // Revoked later is fine only when a trusted timestamp proves the signature came first.
+  if (s.revocation?.status === "revoked" && !s.tsa?.trusted) return "caution";
+  if (s.tsa && !s.tsa.verified) return "caution";
   return "valid";
 }
 

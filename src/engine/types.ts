@@ -120,6 +120,58 @@ export interface SignatureReport {
   chain: CertSummary[];
   problems: string[];
   signedLength: number; // bytes covered; lets the UI open the signed revision
+  // Added with the trust store (src/engine/trust.ts). Optional so older callers still type-check.
+  kind?: "signature" | "timestamp"; // "timestamp": an ETSI.RFC3161 document timestamp
+  trustSource?: string; // plain words: "EU Trusted List · Germany · D-TRUST CA 2-2 2019"
+  trustNote?: string; // e.g. why a listed service is no longer trusted
+  revocation?: Revocation;
+  tsa?: TimestampCheck; // the RFC 3161 token on this signature, if any
+  validatedAt?: number; // the time the chain was checked at
+}
+
+export interface Revocation {
+  status: "good" | "revoked" | "unknown" | "not-checked";
+  source?: "embedded" | "online";
+  revokedAt?: number;
+  detail?: string;
+}
+
+export interface TimestampCheck {
+  time: number;
+  verified: boolean; // token signature and message imprint are correct
+  trusted: boolean; // the TSA chains to a trust anchor
+  tsa: string;
+  trustSource?: string;
+}
+
+// What the verifier trusts. Certificates are base64 DER.
+export interface VerifyOptions {
+  trusted: string[]; // certificates the user trusts
+  ids?: string[]; // the user's own digital IDs
+  eutl?: boolean; // use the EU Trusted List (public/trust/eutl.json)
+  online?: boolean; // ask OCSP responders / CRL servers when nothing is embedded
+  relay?: boolean; // route network requests through the main thread (desktop shell)
+}
+
+// A certificate as the trust settings list it.
+export interface CertInfo extends CertSummary {
+  ca: boolean;
+}
+
+// What the signing step needs from the UI. Geometry is in page space.
+export interface SignSpec {
+  chain: string[]; // base64 DER, signer first
+  keyAlg: "RSA" | "EC";
+  name: string;
+  reason?: string;
+  location?: string;
+  contact?: string;
+  field?: string; // sign this existing empty field
+  page?: number; // or create a new field here
+  rect?: Rect;
+  certify?: 1 | 2 | 3; // DocMDP: no changes / form filling / forms and comments
+  ink?: { strokes: Point[][]; aspect: number }; // the drawn signature, normalised
+  tsaUrl?: string;
 }
 
 export interface WorkerRequest {

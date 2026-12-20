@@ -4,6 +4,7 @@ import type { OpenResult, Point, Quad, Rect, RGB } from "./engine/types";
 import { putFavorite, type Favorite } from "./favorites";
 import { refreshAfterHistory } from "./organize/actions";
 import { fileFromHandle, getRecent, patchRecent, putRecent, recentKey, type Recent } from "./recents";
+import { verifyOptions } from "./signing/trustPrefs";
 import { bumpPages, dropSnapshot, get, set, setFor, swapTab, tabState, toast, viewer } from "./store";
 
 // What each tab knows about its file, beside its store fields.
@@ -399,13 +400,27 @@ export async function verify() {
   const id = get().activeTab ?? 0;
   setFor(id, { verifying: true });
   try {
-    const signatures = await engine.signatures(trustedCerts());
+    const signatures = await engine.signatures(await verifyOptions());
     setFor(id, { signatures });
   } catch (e) {
     toast(`Couldn't check signatures: ${e instanceof Error ? e.message : e}`, "warn");
   } finally {
     setFor(id, { verifying: false });
   }
+}
+
+// Swap in new bytes for the active tab (after a digital signature is added),
+// keeping its name and page. The new bytes are unsaved until the user saves.
+export async function replaceDocument(data: Uint8Array) {
+  const f = activeFile();
+  if (!f) return;
+  const buf = data.slice().buffer;
+  f.original = buf.slice(0);
+  const { fileName, page } = get();
+  reset(fileName);
+  set({ revision: null });
+  await finishOpen(await engine.open(buf));
+  set((s) => ({ jump: page, page, history: { ...s.history, dirty: true } }));
 }
 
 export function trustCertificate(der: string) {
