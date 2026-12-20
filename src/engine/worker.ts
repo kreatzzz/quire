@@ -672,3 +672,6 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     self.postMessage({ id, ok: false, error: err instanceof Error ? err.message : String(err) } satisfies WorkerResponse);
   }
 };
+
+// Tell the client it can send requests now (see client.ts).
+self.postMessage({ ready: true });
