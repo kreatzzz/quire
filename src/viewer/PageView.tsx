@@ -7,6 +7,7 @@ import { AnnotPopover } from "./AnnotPopover";
 import { FormLayer } from "./FormLayer";
 import { quadBox } from "./geometry";
 import { Interaction } from "./Interaction";
+import { PageMarks } from "../markup/PageMarks";
 import { schedule } from "./scheduler";
 
 // Above this many pixels per page we render a low-res base plus a sharp tile
@@ -162,11 +163,12 @@ export const PageView = memo(function PageView({ index, left, top, width, height
         );
       })}
 
+      <PageMarks index={index} scale={scale} />
       <Interaction index={index} scale={scale} extras={extras} />
       <FormLayer index={index} scale={scale} widgets={extras.widgets} annots={extras.annots} />
 
       {selected !== null && extras.annots.find((a) => a.index === selected) && (
-        <AnnotPopover annot={extras.annots.find((a) => a.index === selected)!} scale={scale} />
+        <AnnotPopover key={selected} annot={extras.annots.find((a) => a.index === selected)!} scale={scale} />
       )}
     </div>
   );

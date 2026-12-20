@@ -28,6 +28,13 @@ A lightweight PDF viewer built on MuPDF, the engine behind SumatraPDF. It has Su
 - **Navigation:** search with result previews, an outline, thumbnails, document info and permissions, and a command palette (⌘K).
 - **Organize pages:** in the Pages panel, select thumbnails (click, Shift-click, ⌘/Ctrl-click, ⌘/Ctrl A) and drag them to reorder. Right-click for rotate, duplicate, delete, extract to a new tab, crop, and insert a blank page or another PDF's pages. Every change is one undo step. The first page change to a signed document says how many signatures it will invalidate.
 - **Combine, split, reduce:** combine several PDFs into one (in a new tab); split by every N pages, page ranges or top-level bookmarks into a chosen folder (or downloads); save a reduced copy with before and after sizes. All in the palette and the Pages panel's ⋯ menu.
+- **Markup (one Dock button):** rectangle, ellipse, line, arrow and text box, with colour, line width or text size. Drag to draw; with Select, drag a shape to move it or use its corner handle to resize. All are standard PDF annotations and every change can be undone.
+- **Stamps:** Approved, Not Approved, Draft, Final, Confidential, For Comment, and "Reviewed <date> by <name>". A click places one. Their appearance streams are drawn by Quire, so they look the same in other readers.
+- **Comment threads:** replies (/IRT) with author and date, and review status (Accepted, Rejected, Completed) stored as /State replies the way Acrobat does. The Comments panel groups threads and filters them by type and author. Your name is set at the foot of the panel.
+- **XFDF:** export and import comments in Acrobat's XFDF format, including replies, status, stamps and arrow ends. Importing the same file twice adds nothing.
+- **Recognize text (OCR):** makes scanned pages searchable and selectable with tesseract.js, for the current page or all pages, in English, German, French, Spanish, Italian or Portuguese. Text goes in as an invisible layer, which you can undo or save. Pages that already have text are skipped.
+- **Compare with…:** pick an earlier version. The Compare panel lists changed pages with a word-level diff, added words are highlighted on the page, and you can step through the changes. The document itself is not modified.
+- **Read aloud:** reads the page or the selection with the system's voices. Each word is highlighted as it is spoken, and reading continues to the next page. Play/pause, voice and speed sit in a small floating control.
 
 ## Run
 
@@ -88,6 +95,8 @@ bun run bench --no-build   # reuse dist/
 | F11 or ⌘/Ctrl ⇧F | Full screen |
 | `i` | Night pages on or off |
 | `V` `H` `U` `T` `D` `S` `R` | Select, pan, highlight, note, draw, sign, redact |
+| `M` `O` `L` `A` `B` | Rectangle, ellipse, line, arrow, text box |
+| Alt R | Read aloud (the selection, or from the current page); again to stop |
 | ⌘/Ctrl Z, ⇧Z | Undo, redo |
 | ⌘/Ctrl [ / ], Ctrl ⇧− / ⇧+ | Rotate the selected pages (or the current page) left / right |
 | Delete or ⌫ in the Pages panel | Delete the selected pages (asks first for five or more) |
@@ -108,6 +117,8 @@ src/favorites.ts          named pages, beside recents in the same database
 src/engine/{pki,trust,revocation,sign,ids}.ts  certificate paths, EU list, OCSP/CRL, PAdES signing, digital IDs (lazy)
 src/signing/              digital-signing sheets, ID store, trust settings (lazy)
 src/organize/             page organizer: worker ops (engine.ts), actions, Pages panel menu, lazy sheets
+src/markup/               shapes, stamps, comment threads, XFDF, Markup menu (worker side: src/engine/markup.ts)
+src/ocr/ src/compare/ src/speech/  OCR, document compare, read aloud (all lazy)
 fixtures/make_fixtures.py builds sample, signed, modified and tampered PDFs (uv run)
 scripts/*-check.ts        headless engine checks (bun scripts/engine-check.ts <pdf>)
 ```
@@ -123,6 +134,10 @@ scripts/*-check.ts        headless engine checks (bun scripts/engine-check.ts <p
 - Up to 16 tabs. Background tabs keep only their MuPDF document and bytes (no page caches or bitmaps), so memory grows with file size, not with pages read.
 - Browsers keep Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+Shift+T for their own tabs (installed web apps may too), so in a browser use ⌘/Ctrl O, the palette or the tab strip. The desktop app receives them all.
 - Recent files reopen without a prompt only in Chromium browsers, which can keep file handles. Elsewhere, clicking a recent file asks you to pick it again.
+- OCR downloads its engine (about 1.2 MB) and the language data (0.7–3 MB) from jsDelivr the first time; both are cached, and then it works offline. Recognition is accurate for clean scans only and runs at about 300 dpi, one page at a time. A Tauri build needs the CDN allowed in its CSP. (tesseract.js 7 can't load in-memory language data, so Quire places it in tesseract's own IndexedDB cache.)
+- Compare looks at text only, word by word: it doesn't see images, layout or formatting. When two files differ in more than about 1,500 words, it compares page by page instead.
+- Read aloud uses the voices your system offers; some browsers report no word positions, and then whole sentences are highlighted.
+- Shapes on rotated pages are drawn unrotated. Replies have empty appearance streams, as in Acrobat, so other viewers show them only in their comment lists.
 - MuPDF's WASM build is about 3.6 MB with brotli compression and loads once. The UI bundle is about 100 KB gzipped.
 
 MuPDF is AGPL-3.0, so Quire is distributed under AGPL-3.0 as well.

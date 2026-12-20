@@ -5,6 +5,7 @@ import { saveSignature } from "../viewer/signature";
 import { openSigning } from "../signing/state";
 import { chooseTool, setZoom, TOOLS, zoomStep } from "./Dock";
 import { MOD } from "./IconButton";
+import { markupCommands } from "../markup/commands";
 import { organizeCommands } from "../organize/commands";
 
 export interface Command {
@@ -108,6 +109,7 @@ export function commands(openFile: () => void): Command[] {
         if (name !== null) localStorage.setItem("quire:author", name.trim());
       },
     },
+    ...markupCommands(),
     ...organizeCommands(),
   ];
 }

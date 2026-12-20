@@ -13,6 +13,7 @@ import { PasswordPrompt, Toast } from "./ui/Overlays";
 import { PANEL_WIDTH, Rail, Sidebar } from "./ui/Sidebar";
 import { SignaturePad } from "./ui/SignaturePad";
 import { TabSheets } from "./ui/TabSheets";
+import { MarkupHost } from "./markup/Host";
 import { OrganizeHost } from "./organize/Host";
 import { rotatePages } from "./organize/actions";
 import { TopBar } from "./ui/TopBar";
@@ -317,6 +318,7 @@ export function App() {
       <CommandPalette onOpen={openPicker} />
       <SignaturePad />
       <TabSheets />
+      <MarkupHost />
       <OrganizeHost />
       <AppSheetHost />
       <SigningHost />

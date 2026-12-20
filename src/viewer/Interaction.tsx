@@ -7,6 +7,8 @@ import { inRect, rgbCss } from "./geometry";
 import type { Extras } from "./PageView";
 import { SelectionBar } from "./SelectionBar";
 import { loadSignature, placeSignature, SIGNATURE_WIDTH, signatureStrokes } from "./signature";
+import { addShape, addStamp, addTextBox, moveAnnot } from "../markup/actions";
+import { MarkupGhost, MOVABLE } from "../markup/MarkupGhost";
 
 const CURSORS: Record<string, string> = {
   select: "cursor-text",
@@ -15,6 +17,12 @@ const CURSORS: Record<string, string> = {
   draw: "cursor-crosshair",
   sign: "cursor-none",
   redact: "cursor-crosshair",
+  rect: "cursor-crosshair",
+  ellipse: "cursor-crosshair",
+  line: "cursor-crosshair",
+  arrow: "cursor-crosshair",
+  textbox: "cursor-crosshair",
+  stamp: "cursor-none",
 };
 
 const pathOf = (pts: Point[], s: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${(x * s).toFixed(1)} ${(y * s).toFixed(1)}`).join("");
@@ -28,6 +36,9 @@ export function Interaction({ index, scale, extras }: { index: number; scale: nu
   const [box, setBox] = useState<Rect | null>(null);
   const [ghost, setGhost] = useState<Point | null>(null);
   const [hoverLink, setHoverLink] = useState(false);
+  // A shape being drawn (two corners) or an annotation being dragged (its rect plus offset).
+  const [drag, setDrag] = useState<{ a: Point; b: Point } | null>(null);
+  const [moving, setMoving] = useState<{ rect: Rect; dx: number; dy: number } | null>(null);
   const commitTimer = useRef(0);
   // Pointer events don't report click counts reliably, so count them here.
   const lastDown = useRef({ t: 0, x: 0, y: 0, n: 0 });
@@ -48,7 +59,7 @@ export function Interaction({ index, scale, extras }: { index: number; scale: nu
 
   const hitLink = (p: Point) => extras.links.find((l) => inRect(l.rect, p[0], p[1]));
   const hitAnnot = (p: Point) =>
-    [...extras.annots].reverse().find((a) => inRect(a.rect, p[0], p[1], a.kind === "Text" ? 4 : 1));
+    [...extras.annots].reverse().find((a) => !a.hidden && inRect(a.rect, p[0], p[1], a.kind === "Text" ? 4 : 1));
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || tool === "hand") return;
@@ -70,7 +81,48 @@ export function Interaction({ index, scale, extras }: { index: number; scale: nu
       return;
     }
 
+    if (tool === "textbox") return void addTextBox(index, start);
+    if (tool === "stamp") return void addStamp(index, start);
+
     el.setPointerCapture(e.pointerId);
+
+    if (tool === "rect" || tool === "ellipse" || tool === "line" || tool === "arrow") {
+      const kind = ({ rect: "Square", ellipse: "Circle", line: "Line", arrow: "Arrow" } as const)[tool];
+      const move = (ev: PointerEvent) => setDrag({ a: start, b: pt(ev) });
+      const up = (ev: PointerEvent) => {
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", up);
+        setDrag(null);
+        let end = pt(ev);
+        // A click without a drag makes a default-sized shape, as in Preview.
+        if (Math.hypot(end[0] - start[0], end[1] - start[1]) * scale < 4) end = kind === "Line" || kind === "Arrow" ? [start[0] + 96, start[1]] : [start[0] + 96, start[1] + 64];
+        void addShape(index, kind, start, end);
+      };
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", up);
+      return;
+    }
+
+    // Shapes, notes, stamps, text boxes and drawings move by dragging them.
+    const grab = tool === "select" ? hitAnnot(start) : undefined;
+    if (grab && MOVABLE.has(grab.kind)) {
+      let d: Point = [0, 0];
+      const move = (ev: PointerEvent) => {
+        const p = pt(ev);
+        d = [p[0] - start[0], p[1] - start[1]];
+        if (Math.hypot(d[0], d[1]) * scale >= 3) setMoving({ rect: grab.rect, dx: d[0], dy: d[1] });
+      };
+      const up = () => {
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", up);
+        setMoving(null);
+        set({ selected: { page: index, index: grab.index }, textSel: null });
+        if (Math.hypot(d[0], d[1]) * scale >= 3) void moveAnnot(index, grab.index, d[0], d[1]);
+      };
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", up);
+      return;
+    }
 
     if (tool === "draw") {
       clearTimeout(commitTimer.current);
@@ -159,7 +211,7 @@ export function Interaction({ index, scale, extras }: { index: number; scale: nu
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
-    if (tool === "sign") setGhost(pt(e));
+    if (tool === "sign" || tool === "stamp") setGhost(pt(e));
     else if (tool === "select") setHoverLink(!!hitLink(pt(e)) || !!hitAnnot(pt(e)));
   };
 
@@ -190,6 +242,7 @@ export function Interaction({ index, scale, extras }: { index: number; scale: nu
             ))}
         </svg>
       )}
+      <MarkupGhost tool={tool} scale={scale} drag={drag} moving={moving} at={tool === "stamp" ? ghost : null} />
       {box && (
         <div
           className="pointer-events-none absolute border border-bad bg-bad/15"

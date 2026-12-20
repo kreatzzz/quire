@@ -1,13 +1,15 @@
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Hand, Highlighter, Minus, MousePointer2, PenTool, Plus, Signature, SquareX, StickyNote } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { get, set, useStore, viewer, type Tool } from "../store";
 import { clampZoom } from "../viewer/Viewer";
 import { rgbCss } from "../viewer/geometry";
 import { IconButton, MOD } from "./IconButton";
 import { INK_COLORS, MARKUP_COLORS, sameRGB } from "./palette";
 import { loadSignature } from "../viewer/signature";
+import { KEYS, MARKUP_ICONS, MarkupMenu, MarkupOptions } from "../markup/MarkupMenu";
+import { isMarkupTool, setMarkupPrefs } from "../markup/prefs";
 
-export const TOOLS: { id: Tool; label: string; icon: typeof Hand; key: string }[] = [
+export const TOOLS: { id: Tool; label: string; icon: typeof Hand; key: string; markup?: boolean }[] = [
   { id: "select", label: "Select", icon: MousePointer2, key: "V" },
   { id: "hand", label: "Pan", icon: Hand, key: "H" },
   { id: "highlight", label: "Highlight", icon: Highlighter, key: "U" },
@@ -15,10 +17,20 @@ export const TOOLS: { id: Tool; label: string; icon: typeof Hand; key: string }[
   { id: "draw", label: "Draw", icon: PenTool, key: "D" },
   { id: "sign", label: "Sign", icon: Signature, key: "S" },
   { id: "redact", label: "Redact area", icon: SquareX, key: "R" },
+  // Grouped behind the Dock's one markup button (src/markup/MarkupMenu.tsx).
+  ...([
+    ["rect", "Rectangle"],
+    ["ellipse", "Ellipse"],
+    ["line", "Line"],
+    ["arrow", "Arrow"],
+    ["textbox", "Text box"],
+    ["stamp", "Stamp"],
+  ] as const).map(([id, label]) => ({ id, label, icon: MARKUP_ICONS[id], key: KEYS[id] ?? "", markup: true })),
 ];
 
 export function chooseTool(tool: Tool) {
   if (tool === "sign" && !loadSignature()) return set({ signaturePad: true });
+  if (isMarkupTool(tool)) setMarkupPrefs({ last: tool });
   set({ tool, textSel: null, selected: null });
 }
 
@@ -172,20 +184,23 @@ export function Dock() {
   return (
     <div className="glass absolute bottom-4 left-1/2 z-30 flex h-12 -translate-x-1/2 items-center rounded-full px-1.5 whitespace-nowrap">
       <div role="toolbar" aria-label="Tools" className="flex items-center gap-0.5">
-        {TOOLS.map((t) => (
-          <IconButton
-            key={t.id}
-            icon={t.icon}
-            label={t.label}
-            shortcut={t.key}
-            active={tool === t.id}
-            className="rounded-full"
-            disabled={readOnly && t.id !== "select" && t.id !== "hand"}
-            onClick={() => chooseTool(t.id)}
-          />
+        {TOOLS.filter((t) => !t.markup).map((t) => (
+          <Fragment key={t.id}>
+            <IconButton
+              icon={t.icon}
+              label={t.label}
+              shortcut={t.key}
+              active={tool === t.id}
+              className="rounded-full"
+              disabled={readOnly && t.id !== "select" && t.id !== "hand"}
+              onClick={() => chooseTool(t.id)}
+            />
+            {t.id === "draw" ? <MarkupMenu disabled={readOnly} /> : null}
+          </Fragment>
         ))}
       </div>
       <Swatches />
+      <MarkupOptions />
       <Divider />
       <IconButton icon={ChevronLeft} label="Previous page" className="rounded-full" shortcut="P" size="sm" disabled={page === 0} onClick={() => viewer.scrollTo(page - 1)} />
       <PageField />

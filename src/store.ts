@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
 import type { DocInfo, Point, Quad, RGB, SearchHit, SignatureReport } from "./engine/types";
 
-export type Tool = "select" | "hand" | "highlight" | "note" | "draw" | "sign" | "redact";
-export type Panel = "pages" | "outline" | "search" | "signatures" | "annotations" | "info" | "favorites";
+export type Tool = "select" | "hand" | "highlight" | "note" | "draw" | "sign" | "redact"
+  | "rect" | "ellipse" | "line" | "arrow" | "textbox" | "stamp"; // markup tools: src/markup/
+export type Panel = "pages" | "outline" | "search" | "signatures" | "annotations" | "info" | "favorites" | "compare";
 export type Fit = "width" | "page" | null;
 export type Layout = "single" | "facing" | "book";
 export type Paper = "original" | "paper" | "calm" | "night";

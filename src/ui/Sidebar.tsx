@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { set, useStore, type Panel } from "../store";
 import { IconButton, MOD } from "./IconButton";
 import { AnnotationsPanel } from "./panels/AnnotationsPanel";
+import { ComparePanelHost } from "../compare/PanelHost";
 import { FavoritesPanel } from "./panels/FavoritesPanel";
 import { InfoPanel } from "./panels/InfoPanel";
 import { OutlinePanel } from "./panels/OutlinePanel";
@@ -30,6 +31,7 @@ const PANELS: Record<Panel, () => React.ReactNode> = {
   signatures: SignaturesPanel,
   info: InfoPanel,
   favorites: FavoritesPanel,
+  compare: ComparePanelHost, // opened by "Compare with…", not from the rail
 };
 
 export function Rail() {

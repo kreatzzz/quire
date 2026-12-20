@@ -26,6 +26,7 @@ import type {
 } from "./types";
 import type { DssData, RawSignature } from "./signatures";
 import { combinePdfs, organizeApi } from "../organize/engine";
+import { markupApi } from "./markup";
 
 // The ACTIVE document. Each open tab has a slot; `activate` swaps these
 // variables, so every api method works on whichever tab the UI shows.
@@ -322,6 +323,8 @@ function annotInfo(i: number, a: mupdf.PDFAnnotation, index: number): AnnotInfo 
     author: safe(() => (a.hasAuthor() ? a.getAuthor() : ""), ""),
     color: safe(() => toRGB(a.getColor()), null),
     modified: safe(() => a.getModificationDate().getTime(), undefined),
+    // Replies and hidden state markers are listed under their parent, never drawn.
+    hidden: safe(() => (a.getFlags() & 2) !== 0 || a.getObject().get("IRT").isIndirect(), false),
   };
 }
 
@@ -399,10 +402,23 @@ const organize = organizeApi({
   size: () => bytes.length,
 });
 
+// Shapes, stamps, threads, XFDF, OCR text and word lists (src/engine/markup.ts).
+const markup = markupApi({
+  pdf: () => pdf,
+  pageCount: () => pageCount,
+  pdfPage,
+  edit,
+  invalidate,
+  fromPage,
+  rectToPage,
+  annotInfo,
+});
+
 // ---------- API ----------
 
 const api = {
   ...organize,
+  ...markup,
   combine: combinePdfs,
 
   // Opens into slot `id` (default: the active one, replacing its document).
@@ -607,11 +623,8 @@ const api = {
   },
 
   async deleteAnnot(i: number, index: number): Promise<void> {
-    edit("Delete annotation", () => {
-      const p = pdfPage(i);
-      p.deleteAnnotation(annotAt(i, index));
-      p.update();
-    });
+    // Takes the comment's replies with it (src/engine/markup.ts).
+    await markup.deleteThread(i, index);
   },
 
   async applyRedactions(): Promise<number[]> {

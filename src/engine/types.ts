@@ -61,6 +61,7 @@ export interface AnnotInfo {
   author: string;
   color: RGB | null;
   modified?: number;
+  hidden?: boolean; // a reply or state marker: listed with its parent, not drawn
 }
 
 export type WidgetKind = "text" | "checkbox" | "radio" | "combo" | "list" | "signature" | "button";
