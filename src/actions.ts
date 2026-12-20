@@ -246,7 +246,9 @@ export interface Session {
 
 function saveSession() {
   const { tabs, activeTab } = get();
-  const session: Session = { files: tabs.map((t) => tabRecent(t.id)).filter((k): k is string => !!k), active: activeTab === null ? null : tabRecent(activeTab) };
+  // Only tabs with a file handle can be reopened later.
+  const keys = tabs.filter((t) => files.get(t.id)?.handle).map((t) => tabRecent(t.id));
+  const session: Session = { files: keys.filter((k): k is string => !!k), active: activeTab === null ? null : tabRecent(activeTab) };
   try {
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   } catch {
@@ -400,7 +402,11 @@ export async function verify() {
   const id = get().activeTab ?? 0;
   setFor(id, { verifying: true });
   try {
-    const signatures = await engine.signatures(await verifyOptions());
+    const opts = await verifyOptions();
+    // The worker checks whichever document is active. If another tab took over while the
+    // options loaded, leave this one unchecked; showing it again starts a fresh check.
+    if (get().activeTab !== id) return;
+    const signatures = await engine.signatures(opts);
     setFor(id, { signatures });
   } catch (e) {
     toast(`Couldn't check signatures: ${e instanceof Error ? e.message : e}`, "warn");

@@ -690,10 +690,13 @@ const api = {
 
   // `opts` may be the older list of trusted certificates.
   async signatures(opts: VerifyOptions | string[]): Promise<SignatureReport[]> {
+    // Read everything from the active document before the first await: a tab switch
+    // (api.activate) can run while the module loads.
     const raws = readRawSignatures();
     if (!raws.length) return [];
+    const [file, dss] = [bytes, readDss()];
     const { verifySignatures } = await import("./signatures");
-    return verifySignatures(bytes, raws, opts, readDss());
+    return verifySignatures(file, raws, opts, dss);
   },
 
   // ---------- trust store & signing (src/engine/trust.ts, sign.ts, ids.ts) ----------

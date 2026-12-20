@@ -2,6 +2,7 @@
 // Imported once from main.tsx so `beforeinstallprompt` is caught early.
 import { useSyncExternalStore } from "react";
 import { isNative } from "./native";
+import { get, subscribe } from "./store";
 
 interface InstallPrompt extends Event {
   prompt(): Promise<void>;
@@ -33,7 +34,23 @@ addEventListener("appinstalled", () => {
 });
 
 if (import.meta.env.PROD && !isNative && "serviceWorker" in navigator) {
-  addEventListener("load", () => void navigator.serviceWorker.register("/sw.js").catch(() => {}));
+  addEventListener("load", () => void navigator.serviceWorker.register("/sw.js").then(watchUpdates, () => {}));
+}
+
+// A new version installs in the background and waits. Switching mid-document would drop
+// open tabs, so it's applied only on the home screen, and not in the first seconds after
+// launch, when the OS may still be handing over a file to open.
+function watchUpdates(reg: ServiceWorkerRegistration) {
+  const sw = navigator.serviceWorker;
+  if (!sw.controller) return; // first install: nothing to replace
+  let ready = false;
+  const apply = () => {
+    if (ready && reg.waiting && get().tabs.length === 0 && get().status === "empty") reg.waiting.postMessage("skip-waiting");
+  };
+  sw.addEventListener("controllerchange", () => location.reload(), { once: true });
+  reg.addEventListener("updatefound", () => reg.installing?.addEventListener("statechange", apply));
+  subscribe(apply);
+  setTimeout(() => ((ready = true), apply()), 3000);
 }
 
 export const openAppSheet = (v = true) => {
