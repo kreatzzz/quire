@@ -1,0 +1,92 @@
+// Recently opened files, kept in IndexedDB so file handles survive reloads.
+// Like Sumatra, each entry also remembers where you were reading.
+
+export interface Recent {
+  key: string; // name + size: stable enough to recognise the same file again
+  name: string;
+  size: number;
+  openedAt: number;
+  page: number;
+  pageCount: number;
+  thumb?: Blob;
+  handle?: FileSystemFileHandle;
+}
+
+const DB = "quire";
+const STORE = "recents";
+const LIMIT = 12;
+
+let dbp: Promise<IDBDatabase> | null = null;
+function db() {
+  dbp ??= new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: "key" });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbp;
+}
+
+function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return db().then(
+    (d) =>
+      new Promise<T>((resolve, reject) => {
+        const req = fn(d.transaction(STORE, mode).objectStore(STORE));
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      }),
+  );
+}
+
+export const recentKey = (name: string, size: number) => `${name}:${size}`;
+
+export async function listRecents(): Promise<Recent[]> {
+  try {
+    const all = await tx<Recent[]>("readonly", (s) => s.getAll());
+    return all.sort((a, b) => b.openedAt - a.openedAt);
+  } catch {
+    return [];
+  }
+}
+
+export async function getRecent(key: string): Promise<Recent | undefined> {
+  try {
+    return await tx<Recent | undefined>("readonly", (s) => s.get(key));
+  } catch {
+    return undefined;
+  }
+}
+
+export async function putRecent(r: Recent) {
+  try {
+    await tx("readwrite", (s) => s.put(r));
+    const all = await listRecents();
+    for (const old of all.slice(LIMIT)) await tx("readwrite", (s) => s.delete(old.key));
+  } catch {
+    // Private windows may refuse IndexedDB; recents are a convenience.
+  }
+}
+
+export async function patchRecent(key: string, patch: Partial<Recent>) {
+  const r = await getRecent(key);
+  if (r) await putRecent({ ...r, ...patch });
+}
+
+export async function removeRecent(key: string) {
+  try {
+    await tx("readwrite", (s) => s.delete(key));
+  } catch {
+    /* ignore */
+  }
+}
+
+// Re-reading a stored handle needs permission again after a reload.
+export async function fileFromHandle(handle: FileSystemFileHandle): Promise<File | null> {
+  type Perm = { queryPermission?: (o: object) => Promise<string>; requestPermission?: (o: object) => Promise<string> };
+  const h = handle as FileSystemFileHandle & Perm;
+  const opts = { mode: "read" };
+  if (h.queryPermission && (await h.queryPermission(opts)) !== "granted") {
+    if (!h.requestPermission || (await h.requestPermission(opts)) !== "granted") return null;
+  }
+  return handle.getFile();
+}

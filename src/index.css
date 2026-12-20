@@ -1,0 +1,194 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Quire tokens. See DESIGN.md. Light and dark share names; values swap. */
+:root {
+  /* Apple system greys. Fills are translucent so they read on any material. */
+  --canvas: #e8e8ed;
+  --surface: #ffffff;
+  --surface-2: rgb(120 120 128 / 0.1);
+  --surface-3: rgb(120 120 128 / 0.18);
+  --material: rgb(250 250 252 / 0.78);
+  --material-solid: #f6f6f8;
+  --line: rgb(0 0 0 / 0.08);
+  --line-strong: rgb(0 0 0 / 0.14);
+  --ink: #1d1d1f;
+  --ink-2: #6e6e73;
+  --ink-3: #a1a1a6;
+  --accent: #007aff;
+  --accent-ink: #ffffff;
+  --ok: #248a3d;
+  --warn: #ff9500;
+  --warn-text: #b45309;
+  --bad: #d70015;
+  --paper-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.06), 0 6px 20px -6px rgb(0 0 0 / 0.12);
+  --float-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.1), 0 2px 6px rgb(0 0 0 / 0.04), 0 10px 32px -6px rgb(0 0 0 / 0.14);
+  --rim: inset 0 0.5px 0 rgb(255 255 255 / 0.9);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --canvas: #161618;
+  --surface: #2c2c2e;
+  --surface-2: rgb(120 120 128 / 0.2);
+  --surface-3: rgb(120 120 128 / 0.32);
+  --material: rgb(40 40 43 / 0.72);
+  --material-solid: #232325;
+  --line: rgb(255 255 255 / 0.08);
+  --line-strong: rgb(255 255 255 / 0.15);
+  --ink: #f5f5f7;
+  --ink-2: #a1a1a6;
+  --ink-3: #6e6e73;
+  --accent: #0a84ff;
+  --accent-ink: #ffffff;
+  --ok: #30d158;
+  --warn: #ff9f0a;
+  --warn-text: #ffb340;
+  --bad: #ff453a;
+  --paper-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3), 0 12px 32px -8px rgb(0 0 0 / 0.5);
+  --float-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.7), 0 2px 8px rgb(0 0 0 / 0.25), 0 16px 40px -10px rgb(0 0 0 / 0.6);
+  --rim: inset 0 0.5px 0 rgb(255 255 255 / 0.1);
+  color-scheme: dark;
+}
+
+/* Accent choices, macOS style. Dark variants are slightly brighter. */
+:root[data-accent="purple"] { --accent: #8e44d9; }
+:root[data-accent="pink"] { --accent: #e5306f; }
+:root[data-accent="orange"] { --accent: #e8730c; }
+:root[data-accent="green"] { --accent: #28a745; }
+:root[data-accent="graphite"] { --accent: #6e6e73; }
+:root[data-theme="dark"][data-accent="purple"] { --accent: #bf5af2; }
+:root[data-theme="dark"][data-accent="pink"] { --accent: #ff375f; }
+:root[data-theme="dark"][data-accent="orange"] { --accent: #ff9f0a; }
+:root[data-theme="dark"][data-accent="green"] { --accent: #30d158; }
+:root[data-theme="dark"][data-accent="graphite"] { --accent: #98989d; }
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-material: var(--material);
+  --color-material-solid: var(--material-solid);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-warn-text: var(--warn-text);
+  --color-bad: var(--bad);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Inter Variable", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, monospace;
+  --shadow-paper: var(--paper-shadow);
+  --shadow-float: var(--float-shadow);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Layered so utilities such as outline-none can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Thin scrollbars that sit on the canvas instead of framing it. */
+.scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Translucent chrome: content scrolls underneath and stays faintly visible. */
+@utility glass {
+  background: var(--material);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: var(--rim), var(--float-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--material-solid);
+    backdrop-filter: none;
+  }
+}
+
+/* Page themes. Night inverts luminance but keeps hues; tints multiply over white paper. */
+.paper-night {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+.paper-tint {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: multiply;
+}
+.paper-tint[data-paper="paper"] {
+  background: #f6eedc;
+}
+.paper-tint[data-paper="calm"] {
+  background: #e9e4d6;
+}
+.paper-tint[data-paper="original"],
+.paper-tint[data-paper="night"] {
+  display: none;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+
+.animate-rise {
+  animation: rise 220ms var(--ease-spring);
+}
+
+body {
+  letter-spacing: -0.011em;
+  font-feature-settings: "cv11", "ss03";
+}
+
+@keyframes sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
