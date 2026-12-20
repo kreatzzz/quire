@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { openRecent } from "../actions";
+import { lastSession, openFavorite, openRecent, restoreSession } from "../actions";
+import { favoriteTitle, useFavorites } from "../favorites";
 import { listRecents, removeRecent, type Recent } from "../recents";
 import { MOD } from "./IconButton";
 
@@ -71,7 +72,10 @@ export function EmptyState({ onOpen, error }: { onOpen: () => void; error: strin
     void listRecents().then(setRecents);
   }, []);
 
-  const hasRecents = !!recents?.length;
+  const favorites = useFavorites();
+  // Last session's tabs come back only where file handles survive (Chromium).
+  const [session, setSession] = useState(() => ("showOpenFilePicker" in window ? lastSession() : null));
+  const hasRecents = !!recents?.length || !!favorites?.length;
 
   return (
     <div className="scroll-quiet h-full overflow-y-auto">
@@ -85,9 +89,20 @@ export function EmptyState({ onOpen, error }: { onOpen: () => void; error: strin
           Open PDF…
         </button>
         <p className="mt-3 text-[12px] text-ink-3">or drop a file anywhere · {MOD}O</p>
+        {session && (
+          <button
+            onClick={() => {
+              setSession(null);
+              void restoreSession(session);
+            }}
+            className="mt-5 text-[13px] font-medium text-accent transition-opacity hover:opacity-80"
+          >
+            {session.files.length > 1 ? `Reopen ${session.files.length} documents from last time` : "Reopen your last document"}
+          </button>
+        )}
         {error && <p className="mt-5 max-w-sm rounded-[12px] bg-bad/10 px-3.5 py-2.5 text-[13px] text-bad">Couldn't open that file: {error}</p>}
 
-        {hasRecents && (
+        {!!recents?.length && (
           <section className="mt-14 w-full">
             <h2 className="mb-3 px-2 text-[13px] font-medium text-ink-2">Recent</h2>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-2 gap-y-4">
@@ -101,6 +116,23 @@ export function EmptyState({ onOpen, error }: { onOpen: () => void; error: strin
                     setRecents((list) => list?.filter((x) => x.key !== r.key) ?? null);
                   }}
                 />
+              ))}
+            </div>
+          </section>
+        )}
+        {!!favorites?.length && (
+          <section className="mt-10 w-full">
+            <h2 className="mb-2 px-2 text-[13px] font-medium text-ink-2">Favorites</h2>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-2">
+              {favorites.map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => void openFavorite(f, onOpen)}
+                  className="flex min-w-0 items-baseline gap-2 rounded-[9px] px-2 py-1.5 text-left hover:bg-surface-2"
+                >
+                  <span className="min-w-0 truncate text-[12.5px] text-ink">{favoriteTitle(f)}</span>
+                  <span className="min-w-0 shrink-[2] truncate text-[11.5px] text-ink-3">{f.name.replace(/\.pdf$/i, "")}</span>
+                </button>
               ))}
             </div>
           </section>

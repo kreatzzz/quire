@@ -92,7 +92,9 @@ export function Viewer({ info }: { info: DocInfo }) {
   const anchor = useRef<{ page: number; fx: number; fy: number; cx: number; cy: number } | null>(null);
   // Where to land after paging to another row when not scrolling continuously.
   const landing = useRef<"top" | "bottom" | number>("top");
-  const history = useRef<{ back: number[]; fwd: number[] }>({ back: [], fwd: [] });
+  // A tab being shown again brings its back/forward history and exact scroll.
+  const restore = useRef(get().restore);
+  const history = useRef<{ back: number[]; fwd: number[] }>({ back: restore.current?.back ?? [], fwd: restore.current?.fwd ?? [] });
 
   const pad = presenting ? PAD_PRESENT : PAD;
   const spread = mode !== "single";
@@ -310,6 +312,25 @@ export function Viewer({ info }: { info: DocInfo }) {
       if (el) anchorAt(el.clientWidth / 2, el.clientHeight / 2);
     };
   }, [anchorAt]);
+
+  // Leaving a tab saves where the viewer is; showing it again puts it back.
+  useEffect(() => {
+    viewer.snap = () => {
+      const el = ref.current;
+      return el ? { top: el.scrollTop, left: el.scrollLeft, ...history.current } : null;
+    };
+    return () => {
+      viewer.snap = () => null;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const r = restore.current;
+    if (!r || !size.w) return;
+    restore.current = null;
+    set({ restore: null });
+    ref.current!.scrollTop = r.top;
+    ref.current!.scrollLeft = r.left;
+  }, [size.w]);
 
   // Restoring a recent file: jump once the viewer can measure.
   useLayoutEffect(() => {

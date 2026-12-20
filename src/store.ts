@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { DocInfo, Point, Quad, RGB, SearchHit, SignatureReport } from "./engine/types";
 
 export type Tool = "select" | "hand" | "highlight" | "note" | "draw" | "sign" | "redact";
-export type Panel = "pages" | "outline" | "search" | "signatures" | "annotations" | "info";
+export type Panel = "pages" | "outline" | "search" | "signatures" | "annotations" | "info" | "favorites";
 export type Fit = "width" | "page" | null;
 export type Layout = "single" | "facing" | "book";
 export type Paper = "original" | "paper" | "calm" | "night";
@@ -45,6 +45,26 @@ export interface State {
   signaturePad: boolean;
   revision: { length: number; label: string } | null;
   toast: { text: string; tone?: "ok" | "warn" } | null;
+  // Exact scroll and back/forward history to put back when a tab is shown again.
+  restore: ViewSnap | null;
+  // Open documents, in strip order. Inactive tabs keep their fields in `snapshots`.
+  tabs: Tab[];
+  activeTab: number | null;
+  // A sheet asking before an edited tab closes, or naming a new favorite.
+  sheet: { kind: "close"; tab: number } | { kind: "favorite" } | null;
+}
+
+export interface ViewSnap {
+  top: number;
+  left: number;
+  back: number[];
+  fwd: number[];
+}
+
+export interface Tab {
+  id: number;
+  name: string;
+  dirty: boolean; // as of when the tab was last left; the active tab reads live state
 }
 
 const PREFS = ["theme", "accent", "paper", "layout", "continuous", "color", "ink"] as const;
@@ -93,6 +113,10 @@ let state: State = {
   signaturePad: false,
   revision: null,
   toast: null,
+  restore: null,
+  tabs: [],
+  activeTab: null,
+  sheet: null,
 };
 
 const listeners = new Set<() => void>();
@@ -134,6 +158,76 @@ export function toast(text: string, tone?: "ok" | "warn") {
   toastTimer = window.setTimeout(() => set({ toast: null }), 2600);
 }
 
+// ---------- tabs ----------
+
+// Everything that belongs to one document. App-level prefs and transient UI stay global.
+export const DOC_FIELDS = [
+  "status", "error", "fileName", "info", "docRev", "pageRev", "zoom", "fit", "page", "panel", "jump",
+  "query", "hits", "hit", "searching", "signatures", "verifying", "history", "selected", "textSel", "revision", "restore",
+] as const satisfies readonly (keyof State)[];
+export type DocState = Pick<State, (typeof DOC_FIELDS)[number]>;
+
+export const docDefaults = (): DocState => ({
+  status: "loading",
+  error: null,
+  fileName: "",
+  info: null,
+  docRev: 0,
+  pageRev: {},
+  zoom: 1,
+  fit: "width",
+  page: 0,
+  panel: null,
+  jump: null,
+  query: "",
+  hits: [],
+  hit: 0,
+  searching: false,
+  signatures: null,
+  verifying: false,
+  history: { canUndo: false, canRedo: false, dirty: false },
+  selected: null,
+  textSel: null,
+  revision: null,
+  restore: null,
+});
+
+const snapshots = new Map<number, DocState>();
+
+export function docState(s: State = state): DocState {
+  return Object.fromEntries(DOC_FIELDS.map((k) => [k, s[k]])) as DocState;
+}
+
+// The current fields of any tab, active or not.
+export function tabState(id: number): DocState | undefined {
+  return id === state.activeTab ? docState() : snapshots.get(id);
+}
+
+// Like `set`, but for a tab that may be in the background by the time an await returns.
+export function setFor(id: number, patch: Partial<DocState> | ((s: DocState) => Partial<DocState>)) {
+  if (id === state.activeTab) return set(patch);
+  const snap = snapshots.get(id);
+  if (!snap) return;
+  const next = { ...snap, ...(typeof patch === "function" ? patch(snap) : patch) };
+  snapshots.set(id, next);
+  set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, name: next.fileName, dirty: next.history.dirty } : t)) }));
+}
+
+// Swap the active tab's fields out and `id`'s in, in one update.
+export function swapTab(id: number | null, extra: Partial<State> = {}) {
+  set((s) => {
+    const tabs = s.tabs.map((t) => (t.id === s.activeTab ? { ...t, name: s.fileName, dirty: s.history.dirty } : t));
+    if (s.activeTab !== null && tabs.some((t) => t.id === s.activeTab)) snapshots.set(s.activeTab, { ...docState(s), restore: viewer.snap() });
+    const next = id === null ? { ...docDefaults(), status: "empty" as const } : (snapshots.get(id) ?? docDefaults());
+    if (id !== null) snapshots.delete(id);
+    return { tabs, ...next, activeTab: id, ...extra };
+  });
+}
+
+export function dropSnapshot(id: number) {
+  snapshots.delete(id);
+}
+
 // The viewer registers itself here so panels can scroll it.
 export const viewer = {
   scrollTo: (_page: number, _y?: number) => {},
@@ -142,4 +236,6 @@ export const viewer = {
   anchorCenter: () => {},
   back: () => {},
   forward: () => {},
+  // Where the viewer is, so a tab can be put back exactly.
+  snap: (): ViewSnap | null => null,
 };

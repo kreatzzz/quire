@@ -1,14 +1,33 @@
 import { engine } from "./engine/client";
 import type { OpenResult, Point, Quad, Rect, RGB } from "./engine/types";
-import { fileFromHandle, getRecent, putRecent, recentKey, type Recent } from "./recents";
-import { bumpPages, get, set, toast, viewer } from "./store";
+import { putFavorite, type Favorite } from "./favorites";
+import { fileFromHandle, getRecent, patchRecent, putRecent, recentKey, type Recent } from "./recents";
+import { bumpPages, dropSnapshot, get, set, setFor, swapTab, tabState, toast, viewer } from "./store";
 
-let original: ArrayBuffer | null = null;
-// The recents entry for the open file; reading position is written back to it.
+// What each tab knows about its file, beside its store fields.
+interface TabFile {
+  original: ArrayBuffer | null; // the bytes as opened, for signed revisions
+  key: string; // recents key, known from the start so a second open focuses this tab
+  recent: string | null; // set once the file is in recents
+  handle?: FileSystemFileHandle;
+}
+const files = new Map<number, TabFile>();
+let nextTab = 1;
+// Each tab keeps its MuPDF document and bytes alive; past this, opening asks to close one.
+export const MAX_TABS = 16;
+// Recents keys of closed tabs, newest last, for Reopen Closed Tab.
+const closed: string[] = [];
+// Pages to land on when a file finishes opening (favorites), by recents key.
+const jumpOnOpen = new Map<string, number>();
+
+// The recents entry for the active tab; reading position is written back to it.
 export let currentRecent: string | null = null;
 const TRUST_KEY = "quire:trusted";
 
 export const trustedCerts = (): string[] => JSON.parse(localStorage.getItem(TRUST_KEY) ?? "[]");
+
+const activeFile = () => files.get(get().activeTab ?? -1);
+export const tabRecent = (id: number) => files.get(id)?.recent ?? null;
 
 function reset(name: string) {
   set({
@@ -27,38 +46,63 @@ function reset(name: string) {
   });
 }
 
-async function finishOpen(res: OpenResult) {
-  if (res.kind === "password") {
-    set({ status: "password" });
-    return;
-  }
+async function finishOpen(res: OpenResult, id = get().activeTab ?? 0) {
+  if (res.kind === "password") return setFor(id, { status: "password" });
   const { info } = res;
-  set((s) => ({ status: "ready", info, docRev: s.docRev + 1, fit: s.fit ?? "width" }));
+  setFor(id, (s) => ({ status: "ready", info, docRev: s.docRev + 1, fit: s.fit ?? "width" }));
+  // A tab that finished loading in the background verifies when it is shown.
+  if (id !== get().activeTab) return;
   document.title = `${get().fileName} — Quire`;
   if (info.hasSignatureFields) void verify();
 }
 
+// Opens into a new tab, or shows the tab that already has this file.
 export async function openFile(file: File | Blob, name = (file as File).name ?? "Untitled.pdf", handle?: FileSystemFileHandle) {
-  reset(name);
-  currentRecent = null;
+  const key = recentKey(name, file.size);
+  const dup = get().tabs.find((t) => files.get(t.id)?.key === key);
+  if (dup) {
+    switchTab(dup.id);
+    const page = jumpOnOpen.get(key);
+    jumpOnOpen.delete(key);
+    if (page !== undefined) set({ jump: page, page, restore: null });
+    return;
+  }
+  if (get().tabs.length >= MAX_TABS) return toast(`Close a tab to open more (up to ${MAX_TABS})`, "warn");
+
+  const id = nextTab++;
+  files.set(id, { original: null, key, recent: null, handle });
+  set((s) => ({ tabs: [...s.tabs, { id, name, dirty: false }] }));
+  show(id, { fileName: name, fit: get().fit ?? "width" });
   try {
     const buf = await file.arrayBuffer();
-    original = buf.slice(0);
-    set({ revision: null });
-    await finishOpen(await engine.open(buf));
-    if (get().status === "ready") void remember(name, file.size, handle);
+    const f = files.get(id);
+    if (!f) return; // closed while reading
+    f.original = buf.slice(0);
+    const res = await engine.open(buf, id);
+    if (!files.has(id)) return void engine.close(id);
+    await finishOpen(res, id);
+    if (tabState(id)?.status === "ready") void remember(id, name, file.size, handle);
   } catch (e) {
-    set({ status: "error", error: e instanceof Error ? e.message : String(e) });
+    const error = e instanceof Error ? e.message : String(e);
+    closeTab(id, true);
+    if (get().tabs.length) toast(`Couldn't open “${name}”: ${error}`, "warn");
+    else set({ error });
   }
 }
 
 // Record the file in recents and, like Sumatra, reopen it where you left off.
-async function remember(name: string, size: number, handle?: FileSystemFileHandle) {
+async function remember(id: number, name: string, size: number, handle?: FileSystemFileHandle) {
   const key = recentKey(name, size);
   const prev = await getRecent(key);
-  const info = get().info!;
-  currentRecent = key;
-  if (prev?.page && prev.page < info.pageCount) set({ jump: prev.page, page: prev.page });
+  const info = tabState(id)?.info;
+  const f = files.get(id);
+  if (!info || !f) return;
+  f.recent = key;
+  if (id === get().activeTab) currentRecent = key;
+  const want = jumpOnOpen.get(key) ?? prev?.page;
+  jumpOnOpen.delete(key);
+  if (want && want < info.pageCount) setFor(id, { jump: want, page: want });
+  saveSession();
   const entry: Recent = {
     key,
     name,
@@ -69,8 +113,10 @@ async function remember(name: string, size: number, handle?: FileSystemFileHandl
     thumb: prev?.thumb,
     handle: handle ?? prev?.handle,
   };
+  f.handle = entry.handle;
   await putRecent(entry);
-  if (!entry.thumb) {
+  // The worker renders the active document, so only thumbnail a tab that is showing.
+  if (!entry.thumb && id === get().activeTab) {
     try {
       const bmp = await engine.render(0, 240 / info.pages[0].width, null);
       const c = new OffscreenCanvas(bmp.width, bmp.height);
@@ -87,7 +133,7 @@ export async function openRecent(r: Recent, fallback: () => void) {
   if (!r.handle) return fallback();
   try {
     const file = await fileFromHandle(r.handle);
-    if (file) return void openFile(file, r.name, r.handle);
+    if (file) return await openFile(file, r.name, r.handle);
   } catch {
     toast(`Couldn't find “${r.name}”. It may have moved.`, "warn");
   }
@@ -99,11 +145,169 @@ export async function pickFile(fallback: () => void) {
   const pick = (window as unknown as { showOpenFilePicker?: Picker }).showOpenFilePicker;
   if (!pick) return fallback();
   try {
-    const [handle] = await pick({ types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }] });
-    await openFile(await handle.getFile(), handle.name, handle);
+    const handles = await pick({ multiple: true, types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }] });
+    for (const handle of handles) await openFile(await handle.getFile(), handle.name, handle);
   } catch (e) {
     if ((e as Error).name !== "AbortError") fallback();
   }
+}
+
+// ---------- tabs ----------
+
+// Make `id` (or nothing) the shown document: worker, store and file record together.
+function show(id: number | null, extra: Parameters<typeof swapTab>[1] = {}) {
+  const prev = get().activeTab;
+  const searching = get().searching;
+  stopPresenting();
+  ++searchToken; // a running search belongs to the tab being left
+  if (id !== null) void engine.activate(id);
+  // Before the swap: store subscribers (reading position) must see the new tab's file.
+  currentRecent = id === null ? null : tabRecent(id);
+  swapTab(id, extra);
+  if (prev !== null && searching) setFor(prev, { searching: false });
+  const s = get();
+  document.title = s.fileName ? `${s.fileName} — Quire` : "Quire";
+  if (s.status === "ready" && s.info?.hasSignatureFields && !s.signatures && !s.verifying) void verify();
+  saveSession();
+}
+
+export function switchTab(id: number) {
+  const s = get();
+  if (id !== s.activeTab && s.tabs.some((t) => t.id === id)) show(id);
+}
+
+export function cycleTab(dir: 1 | -1) {
+  const { tabs, activeTab } = get();
+  if (tabs.length < 2) return;
+  const i = tabs.findIndex((t) => t.id === activeTab);
+  switchTab(tabs[(i + dir + tabs.length) % tabs.length].id);
+}
+
+export function moveTab(id: number, to: number) {
+  set((s) => {
+    const tabs = s.tabs.filter((t) => t.id !== id);
+    const tab = s.tabs.find((t) => t.id === id);
+    if (tab) tabs.splice(to, 0, tab);
+    return { tabs };
+  });
+  saveSession();
+}
+
+// Closing an edited tab asks first, unless `force`.
+export function closeTab(id: number, force = false) {
+  const st = tabState(id);
+  if (!st) return;
+  if (!force && st.history.dirty) {
+    switchTab(id);
+    return set({ sheet: { kind: "close", tab: id } });
+  }
+  const f = files.get(id);
+  if (f?.recent) {
+    if (!st.revision) void patchRecent(f.recent, { page: st.page });
+    const k = closed.indexOf(f.recent);
+    if (k >= 0) closed.splice(k, 1);
+    closed.push(f.recent);
+  }
+  files.delete(id);
+  void engine.close(id);
+  dropSnapshot(id);
+  const { tabs, activeTab } = get();
+  const i = tabs.findIndex((t) => t.id === id);
+  const rest = tabs.filter((t) => t.id !== id);
+  set({ tabs: rest, sheet: null });
+  // Like Safari, the tab to the right takes over.
+  if (id === activeTab) show(rest[Math.min(i, rest.length - 1)]?.id ?? null);
+  else saveSession();
+}
+
+export function closeDocument() {
+  const id = get().activeTab;
+  if (id !== null) closeTab(id);
+}
+
+export async function reopenClosedTab(fallback: () => void) {
+  const key = closed.pop();
+  if (!key) return toast("No closed tabs to reopen");
+  const r = await getRecent(key);
+  if (r) await openRecent(r, fallback);
+}
+
+// ---------- session ----------
+
+const SESSION_KEY = "quire:session";
+export interface Session {
+  files: string[]; // recents keys in tab order
+  active: string | null;
+}
+
+function saveSession() {
+  const { tabs, activeTab } = get();
+  const session: Session = { files: tabs.map((t) => tabRecent(t.id)).filter((k): k is string => !!k), active: activeTab === null ? null : tabRecent(activeTab) };
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    /* storage may be full or blocked */
+  }
+}
+
+export function lastSession(): Session | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null") as Session | null;
+    return s?.files.length ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+// Reopen last session's tabs from their file handles (Chromium keeps them).
+export async function restoreSession(session: Session) {
+  let missing = 0;
+  for (const key of session.files) {
+    const r = await getRecent(key);
+    const file = r?.handle ? await fileFromHandle(r.handle).catch(() => null) : null;
+    if (r && file) await openFile(file, r.name, r.handle);
+    else missing++;
+  }
+  const active = get().tabs.find((t) => tabRecent(t.id) === session.active);
+  if (active) switchTab(active.id);
+  if (missing) toast(`${missing} document${missing > 1 ? "s" : ""} couldn't be reopened`, "warn");
+}
+
+// ---------- favorites ----------
+
+export async function addFavorite(title = "") {
+  const { info, page, fileName } = get();
+  const f = activeFile();
+  if (!info || !f?.recent) return toast("Open a document first");
+  const fav: Favorite = {
+    id: `${f.recent}#${page}`,
+    file: f.recent,
+    name: fileName,
+    page,
+    label: info.pages[page]?.label ?? String(page + 1),
+    title: title.trim(),
+    createdAt: Date.now(),
+    handle: f.handle,
+  };
+  await putFavorite(fav);
+  toast("Added to Favorites", "ok");
+}
+
+// Go to a favorite: in its tab if open, else reopen the file through its handle.
+export async function openFavorite(fav: Favorite, pick: () => void) {
+  const tab = get().tabs.find((t) => tabRecent(t.id) === fav.file || files.get(t.id)?.key === fav.file);
+  if (tab && tab.id === get().activeTab) return viewer.scrollTo(fav.page);
+  jumpOnOpen.set(fav.file, fav.page);
+  if (tab) {
+    switchTab(tab.id);
+    jumpOnOpen.delete(fav.file);
+    return set({ jump: fav.page, page: fav.page, restore: null });
+  }
+  const handle = fav.handle ?? (await getRecent(fav.file))?.handle;
+  const file = handle ? await fileFromHandle(handle).catch(() => null) : null;
+  if (handle && file) return openFile(file, fav.name, handle);
+  toast(`Choose “${fav.name}” to open this favorite`);
+  pick();
 }
 
 // ---------- presentation & full screen ----------
@@ -138,6 +342,7 @@ export async function unlock(password: string) {
 
 // Open the exact bytes a signature covered: what the signer saw.
 export async function openRevision(length: number, label: string) {
+  const original = activeFile()?.original;
   if (!original) return;
   const name = get().fileName;
   reset(name);
@@ -146,19 +351,12 @@ export async function openRevision(length: number, label: string) {
 }
 
 export async function closeRevision() {
+  const original = activeFile()?.original;
   if (!original) return;
   const name = get().fileName;
   reset(name);
   set({ revision: null });
   await finishOpen(await engine.open(original.slice(0)));
-}
-
-export function closeDocument() {
-  original = null;
-  currentRecent = null;
-  stopPresenting();
-  set({ status: "empty", info: null, fileName: "", signatures: null, revision: null, panel: null });
-  document.title = "Quire";
 }
 
 // ---------- search ----------
@@ -194,14 +392,16 @@ export function stepHit(dir: 1 | -1) {
 // ---------- signatures ----------
 
 export async function verify() {
-  set({ verifying: true });
+  // The result belongs to the tab that asked, even if another is showing by then.
+  const id = get().activeTab ?? 0;
+  setFor(id, { verifying: true });
   try {
     const signatures = await engine.signatures(trustedCerts());
-    set({ signatures });
+    setFor(id, { signatures });
   } catch (e) {
     toast(`Couldn't check signatures: ${e instanceof Error ? e.message : e}`, "warn");
   } finally {
-    set({ verifying: false });
+    setFor(id, { verifying: false });
   }
 }
 
@@ -296,9 +496,10 @@ export async function redo() {
   await afterEdit("all");
 }
 
-export async function save(flatten = false) {
+// Resolves false when nothing was written (no document, or the picker was cancelled).
+export async function save(flatten = false): Promise<boolean> {
   const { fileName, info } = get();
-  if (!info) return;
+  if (!info) return false;
   const data = await engine.save(flatten);
   const blob = new Blob([data as Uint8Array<ArrayBuffer>], { type: "application/pdf" });
   const name = flatten ? fileName.replace(/\.pdf$/i, "") + " (flattened).pdf" : fileName;
@@ -312,9 +513,9 @@ export async function save(flatten = false) {
       await w.close();
       toast("Saved", "ok");
       set({ history: await engine.history() });
-      return;
+      return true;
     } catch (e) {
-      if ((e as DOMException).name === "AbortError") return;
+      if ((e as DOMException).name === "AbortError") return false;
     }
   }
   const a = document.createElement("a");
@@ -322,6 +523,7 @@ export async function save(flatten = false) {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  return true;
 }
 
 export async function print() {

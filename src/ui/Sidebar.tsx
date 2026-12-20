@@ -1,8 +1,9 @@
-import { BookOpenText, Files, Info, MessageSquareText, Search, ShieldCheck } from "lucide-react";
+import { Bookmark, BookOpenText, Files, Info, MessageSquareText, Search, ShieldCheck } from "lucide-react";
 import { useRef } from "react";
 import { set, useStore, type Panel } from "../store";
 import { IconButton, MOD } from "./IconButton";
 import { AnnotationsPanel } from "./panels/AnnotationsPanel";
+import { FavoritesPanel } from "./panels/FavoritesPanel";
 import { InfoPanel } from "./panels/InfoPanel";
 import { OutlinePanel } from "./panels/OutlinePanel";
 import { PagesPanel } from "./panels/PagesPanel";
@@ -17,6 +18,7 @@ const ITEMS: { id: Panel; label: string; icon: typeof Files; shortcut?: string }
   { id: "search", label: "Find", icon: Search, shortcut: `${MOD}F` },
   { id: "annotations", label: "Comments & marks", icon: MessageSquareText },
   { id: "signatures", label: "Signatures", icon: ShieldCheck },
+  { id: "favorites", label: "Favorites", icon: Bookmark },
   { id: "info", label: "Document info", icon: Info },
 ];
 
@@ -27,6 +29,7 @@ const PANELS: Record<Panel, () => React.ReactNode> = {
   annotations: AnnotationsPanel,
   signatures: SignaturesPanel,
   info: InfoPanel,
+  favorites: FavoritesPanel,
 };
 
 export function Rail() {
@@ -51,6 +54,8 @@ export function Rail() {
 
 export function Sidebar() {
   const panel = useStore((s) => s.panel);
+  // Panels hold per-document state (thumbnails, lists), so each tab gets fresh ones.
+  const tab = useStore((s) => s.activeTab);
   // Keep the last panel mounted while the card fades out.
   const last = useRef(panel);
   if (panel) last.current = panel;
@@ -63,7 +68,7 @@ export function Sidebar() {
       }`}
       style={{ width: PANEL_WIDTH }}
     >
-      {Body && <Body key={last.current} />}
+      {Body && <Body key={`${tab}:${last.current}`} />}
     </aside>
   );
 }

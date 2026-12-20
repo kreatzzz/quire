@@ -1,6 +1,7 @@
-import { ChevronLeft, Command, Download, FolderOpen, Printer, Redo2, Undo2 } from "lucide-react";
-import { closeRevision, print, redo, save, undo } from "../actions";
-import { set, useStore } from "../store";
+import { ChevronLeft, Command, Download, FolderOpen, Printer, Redo2, Undo2, X } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { closeRevision, closeTab, moveTab, print, redo, save, switchTab, undo } from "../actions";
+import { set, useStore, type Tab } from "../store";
 import { IconButton, MOD } from "./IconButton";
 import { worst, type Verdict } from "./sigStatus";
 import { ViewMenuButton } from "./ViewMenu";
@@ -32,24 +33,89 @@ export function SignatureSeal() {
   );
 }
 
+const TAB_MIME = "application/x-quire-tab";
+
+function TabButton({ tab, index }: { tab: Tab; index: number }) {
+  const active = useStore((s) => s.activeTab === tab.id);
+  const name = useStore((s) => (active ? s.fileName : tab.name));
+  const dirty = useStore((s) => (active ? s.history.dirty : tab.dirty));
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (active) ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active]);
+  const title = name.replace(/\.pdf$/i, "");
+
+  return (
+    <div
+      ref={ref}
+      role="tab"
+      aria-selected={active}
+      draggable
+      onDragStart={(e) => e.dataTransfer.setData(TAB_MIME, String(tab.id))}
+      onDragOver={(e) => e.dataTransfer.types.includes(TAB_MIME) && e.preventDefault()}
+      onDrop={(e) => {
+        const id = Number(e.dataTransfer.getData(TAB_MIME));
+        if (id) moveTab(id, index);
+      }}
+      onAuxClick={(e) => e.button === 1 && closeTab(tab.id)}
+      className={`group relative flex h-8 w-[184px] min-w-[96px] shrink items-center rounded-full transition-colors duration-150 ${
+        active ? "bg-surface text-ink shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_2px_6px_rgb(0_0_0/0.1)] dark:bg-[#636366]" : "text-ink-2 hover:bg-surface-2 hover:text-ink"
+      }`}
+    >
+      <button onClick={() => switchTab(tab.id)} title={name} className="flex h-full min-w-0 flex-1 items-center gap-1.5 pr-1 pl-3.5 text-left outline-none">
+        <span className="min-w-0 truncate text-[12.5px] font-medium">{title}</span>
+        {dirty && <span className="shrink-0 text-[11px] text-ink-3">Edited</span>}
+      </button>
+      <button
+        onClick={() => closeTab(tab.id)}
+        aria-label={`Close ${title}`}
+        title="Close tab"
+        className="mr-1 grid size-6 shrink-0 place-items-center rounded-full text-ink-2 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-surface-2 hover:text-ink focus-visible:opacity-100"
+      >
+        <X size={12} strokeWidth={2.25} />
+      </button>
+    </div>
+  );
+}
+
+// Safari-style compact tabs inside the left capsule, only with two or more documents.
+function TabStrip() {
+  const tabs = useStore((s) => s.tabs);
+  return (
+    <div role="tablist" aria-label="Open documents" className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+      {tabs.map((t, i) => (
+        <TabButton key={t.id} tab={t} index={i} />
+      ))}
+    </div>
+  );
+}
+
 export function TopBar({ onOpen }: { onOpen: () => void }) {
   const name = useStore((s) => s.fileName);
   const pages = useStore((s) => s.info?.pageCount ?? 0);
   const history = useStore((s) => s.history);
   const revision = useStore((s) => s.revision);
+  const tabbed = useStore((s) => s.tabs.length > 1);
 
   return (
     <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-[60px] items-center gap-2.5 px-3">
-      <div className="glass pointer-events-auto flex h-10 min-w-0 items-center gap-1.5 rounded-full pr-4 pl-1">
-        <IconButton icon={FolderOpen} label="Open" shortcut={`${MOD}O`} size="sm" className="rounded-full" onClick={onOpen} />
-        <div className="flex min-w-0 items-baseline gap-2">
-          <span className="min-w-0 truncate text-[13px] font-medium text-ink" title={name}>
-            {name.replace(/\.pdf$/i, "")}
-          </span>
-          <span className="tabular shrink-0 text-[12px] text-ink-3">{pages} pages</span>
+      {tabbed ? (
+        <div className="glass pointer-events-auto flex h-10 max-w-[min(64vw,980px)] min-w-0 items-center gap-1 rounded-full px-1">
+          <IconButton icon={FolderOpen} label="Open in new tab" shortcut={`${MOD}T`} size="sm" className="rounded-full" onClick={onOpen} />
+          <TabStrip />
         </div>
-        {history.dirty && <span className="shrink-0 text-[12px] text-ink-3">· Edited</span>}
-      </div>
+      ) : (
+        <div className="glass pointer-events-auto flex h-10 min-w-0 items-center gap-1.5 rounded-full pr-4 pl-1">
+          <IconButton icon={FolderOpen} label="Open" shortcut={`${MOD}O`} size="sm" className="rounded-full" onClick={onOpen} />
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span className="min-w-0 truncate text-[13px] font-medium text-ink" title={name}>
+              {name.replace(/\.pdf$/i, "")}
+            </span>
+            <span className="tabular shrink-0 text-[12px] text-ink-3">{pages} pages</span>
+          </div>
+          {history.dirty && <span className="shrink-0 text-[12px] text-ink-3">· Edited</span>}
+        </div>
+      )}
 
       {revision && (
         <div className="glass pointer-events-auto absolute left-1/2 flex h-10 -translate-x-1/2 items-center gap-1 rounded-full pr-4 pl-1 text-[12.5px]">

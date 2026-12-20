@@ -23,10 +23,51 @@ import type {
 } from "./types";
 import type { RawSignature } from "./signatures";
 
+// The ACTIVE document. Each open tab has a slot; `activate` swaps these
+// variables, so every api method works on whichever tab the UI shows.
 let doc: mupdf.Document | null = null;
 let pdf: mupdf.PDFDocument | null = null;
 let bytes: Uint8Array = new Uint8Array();
 let pageCount = 0;
+
+interface Slot {
+  doc: mupdf.Document | null;
+  pdf: mupdf.PDFDocument | null;
+  bytes: Uint8Array;
+  pageCount: number;
+}
+const slots = new Map<number, Slot>();
+let active = 0;
+
+// Write the module variables back into the active slot (methods may reassign them).
+function stash() {
+  if (slots.has(active)) slots.set(active, { doc, pdf, bytes, pageCount });
+}
+
+// Make `id` the active document. Inactive slots keep only the document and its
+// bytes: page and text caches belong to the active one.
+function switchTo(id: number) {
+  if (id === active) return;
+  stash();
+  dropCaches();
+  active = id;
+  const s = slots.get(id);
+  doc = s?.doc ?? null;
+  pdf = s?.pdf ?? null;
+  bytes = s?.bytes ?? new Uint8Array();
+  pageCount = s?.pageCount ?? 0;
+}
+
+// Run `fn` with `id` active, then return to the previously active document.
+function within<T>(id: number, fn: () => T): T {
+  const prev = active;
+  switchTo(id);
+  try {
+    return fn();
+  } finally {
+    switchTo(prev);
+  }
+}
 
 // Small LRU caches: loaded pages and their structured text.
 const pages = new Map<number, mupdf.Page>();
@@ -315,28 +356,59 @@ function renderRegion(i: number, scale: number, region: Rect | null): ImageData 
   return data;
 }
 
+function ready(): OpenResult {
+  pageCount = doc!.countPages();
+  if (pdf) safe(() => pdf!.enableJournal(), undefined);
+  stash();
+  return { kind: "ok", info: describe() };
+}
+
 // ---------- API ----------
 
 const api = {
-  async open(buffer: ArrayBuffer): Promise<OpenResult> {
-    dropCaches();
-    doc?.destroy();
-    bytes = new Uint8Array(buffer.slice(0));
-    doc = mupdf.Document.openDocument(buffer, "application/pdf");
-    pdf = doc.asPDF();
-    if (doc.needsPassword()) return { kind: "password" };
-    return api._ready();
+  // Opens into slot `id` (default: the active one, replacing its document).
+  // It never changes which document is active; the UI calls `activate`.
+  async open(buffer: ArrayBuffer, id = active): Promise<OpenResult> {
+    return within(id, () => {
+      dropCaches();
+      doc?.destroy();
+      bytes = new Uint8Array(buffer.slice(0));
+      doc = mupdf.Document.openDocument(buffer, "application/pdf");
+      pdf = doc.asPDF();
+      pageCount = 0;
+      slots.set(id, { doc, pdf, bytes, pageCount });
+      return doc.needsPassword() ? { kind: "password" } : ready();
+    });
   },
 
   async authenticate(password: string): Promise<OpenResult> {
     if (!doc || !doc.authenticatePassword(password)) return { kind: "password" };
-    return api._ready();
+    return ready();
   },
 
   async _ready(): Promise<OpenResult> {
-    pageCount = doc!.countPages();
-    if (pdf) safe(() => pdf!.enableJournal(), undefined);
-    return { kind: "ok", info: describe() };
+    return ready();
+  },
+
+  async activate(id: number): Promise<void> {
+    switchTo(id);
+  },
+
+  // Frees a tab's document. Closing the active one leaves no document active.
+  async close(id: number): Promise<void> {
+    within(id, () => {
+      dropCaches();
+      doc?.destroy();
+      doc = pdf = null;
+      bytes = new Uint8Array();
+      pageCount = 0;
+    });
+    slots.delete(id);
+  },
+
+  // Open slot ids, for checks.
+  async openDocs(): Promise<number[]> {
+    return [...slots.keys()];
   },
 
   // `region` is in device pixels at `scale`; null renders the whole page.

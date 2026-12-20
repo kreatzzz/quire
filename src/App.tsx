@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { closeDocument, currentRecent, deleteAnnot, openFile, pickFile, present, print, redo, save, stepHit, stopPresenting, toggleFullscreen, undo } from "./actions";
+import { closeDocument, currentRecent, cycleTab, deleteAnnot, openFile, pickFile, present, print, redo, reopenClosedTab, save, stepHit, stopPresenting, toggleFullscreen, undo } from "./actions";
 import { patchRecent } from "./recents";
-import { get, set, subscribe, useStore, viewer } from "./store";
+import { get, set, subscribe, tabState, useStore, viewer } from "./store";
 import { CommandPalette } from "./ui/CommandPalette";
 import { openPanel } from "./ui/commands";
 import { chooseTool, cycleFit, Dock, setZoom, TOOLS, zoomStep } from "./ui/Dock";
@@ -9,6 +9,7 @@ import { EmptyState } from "./ui/EmptyState";
 import { PasswordPrompt, Toast } from "./ui/Overlays";
 import { PANEL_WIDTH, Rail, Sidebar } from "./ui/Sidebar";
 import { SignaturePad } from "./ui/SignaturePad";
+import { TabSheets } from "./ui/TabSheets";
 import { TopBar } from "./ui/TopBar";
 import { copySelection } from "./viewer/SelectionBar";
 import { Viewer } from "./viewer/Viewer";
@@ -61,10 +62,15 @@ function onKey(e: KeyboardEvent, openPicker: () => void) {
 
   if (ready && e.altKey && (k === "arrowleft" || k === "arrowright")) return run(k === "arrowleft" ? viewer.back : viewer.forward);
 
+  // Tabs: Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+PageDown / PageUp, as in browsers.
+  if (e.ctrlKey && (k === "tab" || k === "pagedown" || k === "pageup")) return run(() => cycleTab(k === "pageup" || (k === "tab" && e.shiftKey) ? -1 : 1));
+
   if (mod) {
     const map: Record<string, () => void> = {
       o: openPicker,
+      t: () => (e.shiftKey ? void reopenClosedTab(openPicker) : openPicker()),
       k: () => set({ palette: true }),
+      ...(s.tabs.length > 0 && { w: closeDocument }),
       ...(ready && {
         s: () => void save(),
         p: () => (e.shiftKey ? set({ palette: true }) : void print()),
@@ -73,7 +79,7 @@ function onKey(e: KeyboardEvent, openPicker: () => void) {
         z: () => void (e.shiftKey ? redo() : undo()),
         y: () => void redo(),
         b: () => set((x) => ({ panel: x.panel ? null : "pages" })),
-        w: closeDocument,
+        d: () => set({ sheet: { kind: "favorite" } }),
         c: () => void (s.textSel ? copySelection() : undefined),
         "0": () => set({ fit: "width" }),
         "1": () => setZoom(1),
@@ -140,7 +146,8 @@ export function App() {
   const error = useStore((s) => s.error);
   const panel = useStore((s) => s.panel);
   // A new document (not an edit) remounts the viewer so scroll state resets.
-  const docKey = useStore((s) => s.fileName + (s.revision?.length ?? ""));
+  const docKey = useStore((s) => `${s.activeTab}:${s.revision?.length ?? ""}`);
+  const tabbed = useStore((s) => s.tabs.length > 1);
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -154,19 +161,26 @@ export function App() {
     return () => document.removeEventListener("fullscreenchange", h);
   }, []);
 
-  // Remember the reading position, Sumatra style.
+  // Remember the reading position, Sumatra style: per file, so switching tabs
+  // never cancels the write for the tab being left.
   useEffect(() => {
-    let timer = 0;
-    let last = get().page;
+    const timers = new Map<string, number>();
+    let last = "";
     return subscribe(() => {
       const { page, revision } = get();
-      if (page === last || !currentRecent || revision) return;
-      last = page;
-      clearTimeout(timer);
       const key = currentRecent;
-      timer = window.setTimeout(() => void patchRecent(key, { page }), 600);
+      if (!key || revision || `${key}#${page}` === last) return;
+      last = `${key}#${page}`;
+      clearTimeout(timers.get(key));
+      timers.set(key, window.setTimeout(() => void patchRecent(key, { page }), 600));
     });
   }, []);
+
+  // Panels without the picker in reach (favorites) ask for it with an event.
+  useEffect(() => {
+    window.addEventListener("quire:open", openPicker);
+    return () => window.removeEventListener("quire:open", openPicker);
+  }, [openPicker]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => onKey(e, openPicker);
@@ -199,13 +213,18 @@ export function App() {
       e.preventDefault();
       depth = 0;
       setDragging(false);
-      const item = e.dataTransfer?.items[0] as (DataTransferItem & { getAsFileSystemHandle?: () => Promise<FileSystemHandle | null> }) | undefined;
-      const f = e.dataTransfer?.files[0];
-      if (!f) return;
+      type Item = DataTransferItem & { getAsFileSystemHandle?: () => Promise<FileSystemHandle | null> };
+      const dt = e.dataTransfer;
+      if (!dt) return;
       // Keep a handle when the browser offers one, so recents can reopen the file.
-      const handle = item?.getAsFileSystemHandle?.();
-      if (handle) void handle.then((h) => openFile(f, f.name, h?.kind === "file" ? (h as FileSystemFileHandle) : undefined));
-      else void openFile(f);
+      // Handles must be asked for during the event; each file opens in its own tab.
+      const drops = [...dt.files].map((f, i) => ({ f, handle: (dt.items[i] as Item | undefined)?.getAsFileSystemHandle?.() }));
+      void (async () => {
+        for (const { f, handle } of drops) {
+          const h = await handle?.catch(() => null);
+          await openFile(f, f.name, h?.kind === "file" ? (h as FileSystemFileHandle) : undefined);
+        }
+      })();
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragleave", leave);
@@ -222,7 +241,7 @@ export function App() {
   // Warn before closing with unsaved edits.
   useEffect(() => {
     const h = (e: BeforeUnloadEvent) => {
-      if (get().history.dirty) e.preventDefault();
+      if (get().tabs.some((t) => tabState(t.id)?.history.dirty)) e.preventDefault();
     };
     window.addEventListener("beforeunload", h);
     return () => window.removeEventListener("beforeunload", h);
@@ -237,10 +256,13 @@ export function App() {
         type="file"
         accept="application/pdf,.pdf"
         hidden
+        multiple
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) void openFile(f);
+          const list = [...(e.target.files ?? [])];
           e.target.value = "";
+          void (async () => {
+            for (const f of list) await openFile(f);
+          })();
         }}
       />
 
@@ -249,7 +271,7 @@ export function App() {
           <div className="absolute inset-y-0 right-0 transition-[left] duration-300 ease-spring" style={{ left: panel && !presenting ? PANEL_WIDTH + 68 : 0 }}>
             <Viewer key={docKey} info={info} />
             {/* Inside the viewer's box so it stays centred on the pages, not the window. */}
-            {!presenting && <Dock />}
+            {!presenting && <Dock key={`dock:${docKey}`} />}
           </div>
           {!presenting && (
             <>
@@ -260,9 +282,15 @@ export function App() {
           )}
         </>
       ) : status === "password" ? (
-        <PasswordPrompt />
+        <>
+          <PasswordPrompt />
+          {tabbed && <TopBar onOpen={openPicker} />}
+        </>
       ) : status === "loading" ? (
-        <div className="grid h-full place-items-center text-[12.5px] text-ink-3">Opening…</div>
+        <>
+          <div className="grid h-full place-items-center text-[12.5px] text-ink-3">Opening…</div>
+          {tabbed && <TopBar onOpen={openPicker} />}
+        </>
       ) : (
         <EmptyState onOpen={openPicker} error={error} />
       )}
@@ -275,6 +303,7 @@ export function App() {
 
       <CommandPalette onOpen={openPicker} />
       <SignaturePad />
+      <TabSheets />
       <Toast />
     </main>
   );

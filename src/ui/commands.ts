@@ -1,4 +1,4 @@
-import { applyRedactions, closeDocument, present, print, redo, save, toggleFullscreen, undo } from "../actions";
+import { applyRedactions, closeDocument, cycleTab, present, print, redo, reopenClosedTab, save, toggleFullscreen, undo } from "../actions";
 import { get, set, toast, viewer, type Layout, type Panel, type Paper } from "../store";
 import { saveSignature } from "../viewer/signature";
 import { chooseTool, setZoom, TOOLS, zoomStep } from "./Dock";
@@ -25,7 +25,15 @@ export function commands(openFile: () => void): Command[] {
     { id: "save", title: "Save a copy", group: "File", shortcut: `${MOD}S`, needsDoc: true, run: () => void save() },
     { id: "flatten", title: "Export flattened copy", group: "File", needsDoc: true, run: () => void save(true) },
     { id: "print", title: "Print…", group: "File", shortcut: `${MOD}P`, needsDoc: true, run: () => void print() },
-    { id: "close", title: "Close document", group: "File", shortcut: `${MOD}W`, needsDoc: true, run: closeDocument },
+    { id: "new-tab", title: "Open in new tab…", group: "File", shortcut: `${MOD}T`, run: openFile },
+    { id: "close", title: s.tabs.length > 1 ? "Close tab" : "Close document", group: "File", shortcut: `${MOD}W`, needsDoc: true, run: closeDocument },
+    { id: "reopen-tab", title: "Reopen closed tab", group: "File", shortcut: `${MOD}⇧T`, run: () => void reopenClosedTab(openFile) },
+    ...(s.tabs.length > 1
+      ? [
+          { id: "next-tab", title: "Next tab", group: "File", shortcut: "Ctrl+Tab", run: () => cycleTab(1) },
+          { id: "prev-tab", title: "Previous tab", group: "File", shortcut: "Ctrl+⇧Tab", run: () => cycleTab(-1) },
+        ]
+      : []),
     { id: "undo", title: "Undo", group: "Edit", shortcut: `${MOD}Z`, needsDoc: true, run: () => void undo() },
     { id: "redo", title: "Redo", group: "Edit", shortcut: `${MOD}⇧Z`, needsDoc: true, run: () => void redo() },
     { id: "redact", title: "Apply redactions", group: "Edit", needsDoc: true, run: () => void applyRedactions() },
@@ -62,12 +70,13 @@ export function commands(openFile: () => void): Command[] {
     },
     { id: "present", title: "Start presentation", group: "View", shortcut: "F5", needsDoc: true, run: present },
     { id: "fullscreen", title: "Toggle full screen", group: "View", shortcut: "F11", run: toggleFullscreen },
+    { id: "favorite", title: "Add page to Favorites…", group: "Go", shortcut: `${MOD}D`, needsDoc: true, run: () => set({ sheet: { kind: "favorite" } }) },
     { id: "back", title: "Go back", group: "Go", shortcut: "Alt+←", needsDoc: true, run: () => viewer.back() },
     { id: "forward", title: "Go forward", group: "Go", shortcut: "Alt+→", needsDoc: true, run: () => viewer.forward() },
     { id: "sidebar", title: "Toggle side panel", group: "View", shortcut: `${MOD}B`, needsDoc: true, run: () => set((x) => ({ panel: x.panel ? null : "pages" })) },
-    ...(["pages", "outline", "annotations", "signatures", "info"] as const).map((p) => ({
+    ...(["pages", "outline", "annotations", "signatures", "favorites", "info"] as const).map((p) => ({
       id: `panel-${p}`,
-      title: `Show ${{ pages: "pages", outline: "contents", annotations: "comments & marks", signatures: "signatures", info: "document info" }[p]}`,
+      title: `Show ${{ pages: "pages", outline: "contents", annotations: "comments & marks", signatures: "signatures", favorites: "favorites", info: "document info" }[p]}`,
       group: "View",
       needsDoc: true,
       run: () => openPanel(p),
