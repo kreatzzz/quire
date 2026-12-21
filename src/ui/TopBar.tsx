@@ -35,7 +35,7 @@ export function SignatureSeal() {
 
 const TAB_MIME = "application/x-quire-tab";
 
-function TabButton({ tab, index }: { tab: Tab; index: number }) {
+function TabButton({ tab, index, afterActive }: { tab: Tab; index: number; afterActive: boolean }) {
   const active = useStore((s) => s.activeTab === tab.id);
   const name = useStore((s) => (active ? s.fileName : tab.name));
   const dirty = useStore((s) => (active ? s.history.dirty : tab.dirty));
@@ -58,11 +58,13 @@ function TabButton({ tab, index }: { tab: Tab; index: number }) {
         if (id) moveTab(id, index);
       }}
       onAuxClick={(e) => e.button === 1 && closeTab(tab.id)}
-      className={`group relative flex h-8 w-[184px] min-w-[96px] shrink items-center rounded-full transition-colors duration-150 ${
-        active ? "bg-surface text-ink shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_2px_6px_rgb(0_0_0/0.1)] dark:bg-[#636366]" : "text-ink-2 hover:bg-surface-2 hover:text-ink"
+      className={`group relative flex h-8 w-[168px] min-w-[88px] shrink items-center rounded-full transition-colors duration-150 ${
+        active ? "bg-ink/[0.07] text-ink dark:bg-white/[0.12]" : "text-ink-2 hover:bg-ink/[0.04] hover:text-ink"
       }`}
     >
-      <button onClick={() => switchTab(tab.id)} title={name} className="flex h-full min-w-0 flex-1 items-center gap-1.5 pr-1 pl-3.5 text-left outline-none">
+      {/* Hairline between two inactive tabs, as in Safari. */}
+      {index > 0 && !active && !afterActive && <span aria-hidden className="absolute top-2 -left-px h-4 w-px bg-ink/10 group-hover:opacity-0" />}
+      <button onClick={() => switchTab(tab.id)} title={name} className="flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 px-7 outline-none">
         <span className="min-w-0 truncate text-[12.5px] font-medium">{title}</span>
         {dirty && <span className="shrink-0 text-[11px] text-ink-3">Edited</span>}
       </button>
@@ -70,9 +72,9 @@ function TabButton({ tab, index }: { tab: Tab; index: number }) {
         onClick={() => closeTab(tab.id)}
         aria-label={`Close ${title}`}
         title="Close tab"
-        className="mr-1 grid size-6 shrink-0 place-items-center rounded-full text-ink-2 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-surface-2 hover:text-ink focus-visible:opacity-100"
+        className="absolute right-1 grid size-6 place-items-center rounded-full text-ink-3 transition-colors hover:bg-ink/[0.08] hover:text-ink"
       >
-        <X size={12} strokeWidth={2.25} />
+        <X size={12} strokeWidth={2} />
       </button>
     </div>
   );
@@ -81,10 +83,11 @@ function TabButton({ tab, index }: { tab: Tab; index: number }) {
 // Safari-style compact tabs inside the left capsule, only with two or more documents.
 function TabStrip() {
   const tabs = useStore((s) => s.tabs);
+  const activeTab = useStore((s) => s.activeTab);
   return (
-    <div role="tablist" aria-label="Open documents" className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+    <div role="tablist" aria-label="Open documents" className="flex min-w-0 items-center overflow-x-auto [scrollbar-width:none]">
       {tabs.map((t, i) => (
-        <TabButton key={t.id} tab={t} index={i} />
+        <TabButton key={t.id} tab={t} index={i} afterActive={tabs[i - 1]?.id === activeTab} />
       ))}
     </div>
   );
