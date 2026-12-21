@@ -9,7 +9,7 @@ const TRUSTED = "quire:trusted"; // the existing per-device list of trusted cert
 const PREFS = "quire:trust-prefs";
 
 export interface TrustPrefs {
-  eutl: boolean; // use the EU Trusted List
+  eutl: boolean; // use the bundled government trust lists
   online: boolean; // check revocation online when nothing is embedded
 }
 

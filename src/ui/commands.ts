@@ -90,7 +90,7 @@ export function commands(openFile: () => void): Command[] {
     { id: "draw-sig", title: "Draw a new signature", group: "Tools", run: () => set({ signaturePad: true }) },
     { id: "digital-sign", title: "Sign with digital ID…", group: "Tools", needsDoc: true, run: () => openSigning("sign") },
     { id: "digital-ids", title: "Manage digital IDs…", group: "Tools", run: () => openSigning("ids") },
-    { id: "trust", title: "Trust settings (trusted certificates, EU Trusted List)…", group: "Tools", run: () => openSigning("trust") },
+    { id: "trust", title: "Trust settings (trusted certificates, government trust lists)…", group: "Tools", run: () => openSigning("trust") },
     {
       id: "clear-sig",
       title: "Forget saved signature",

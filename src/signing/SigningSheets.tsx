@@ -477,8 +477,8 @@ function TrustSheet() {
       <section>
         <Group>
           <Row>
-            <span className="flex-1 text-[13.5px] text-ink">EU Trusted List</span>
-            <Switch label="Use the EU Trusted List" checked={prefs.eutl} onChange={(v) => update({ eutl: v })} />
+            <span className="flex-1 text-[13.5px] text-ink">Government trust lists</span>
+            <Switch label="Use government trust lists" checked={prefs.eutl} onChange={(v) => update({ eutl: v })} />
           </Row>
           <Row>
             <span className="flex-1 text-[13.5px] text-ink">Check revocation online</span>
@@ -486,9 +486,7 @@ function TrustSheet() {
           </Row>
         </Group>
         <Footnote>
-          {meta
-            ? `Qualified signature and timestamp services from ${meta.counts.countries} EU and EEA countries, as listed on ${dayFmt.format(new Date(meta.lotlIssued || meta.generatedAt))}. `
-            : "Qualified signature and timestamp services from EU and EEA countries. "}
+          {`Qualified signature and timestamp services from ${meta ? meta.counts.countries : "the"} EU and EEA countries and Switzerland, plus the national roots of India and the US federal government${meta ? `, as listed on ${dayFmt.format(new Date(meta.lotlIssued || meta.generatedAt))}` : ""}. `}
           Online checks ask the certificate authority when a document carries no revocation data; browsers often block them.
         </Footnote>
       </section>

@@ -106,5 +106,21 @@ async function verify(file: string, opts: VerifyOptions): Promise<SignatureRepor
   check((await store.lookup(ca, "sign", true, now)) === null, "a CA key never anchors a signer certificate directly");
 }
 
+// 6. Government roots outside the EU list, against the real bundled list.
+{
+  const { indexEutl, makeStore } = await import("../src/engine/trust");
+  const store = await makeStore([], [], indexEutl(real));
+  const at = Date.parse("2026-06-01");
+  const root = (f: string) => pkijs.Certificate.fromBER(new Uint8Array(readFileSync(new URL(`../fixtures/roots/${f}`, import.meta.url))));
+  for (const [file, want] of [
+    ["cca-india-2022.cer", "Root CA of India · CCA India 2022"],
+    ["fcpca-g2.cer", "US Federal PKI · Federal Common Policy CA G2"],
+    ["swiss-qc.cer", "Swiss Trusted List · "],
+  ] as const) {
+    const hit = await store.lookup(root(file), "sign", false, at);
+    check(!!hit?.ok && hit.source.startsWith(want), `${file} anchors signatures (${hit?.source})`);
+  }
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : "\nall trust checks passed");
 process.exit(failures ? 1 : 0);

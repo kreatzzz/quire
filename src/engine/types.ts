@@ -149,7 +149,7 @@ export interface TimestampCheck {
 export interface VerifyOptions {
   trusted: string[]; // certificates the user trusts
   ids?: string[]; // the user's own digital IDs
-  eutl?: boolean; // use the EU Trusted List (public/trust/eutl.json)
+  eutl?: boolean; // use the bundled government trust lists (public/trust/eutl.json)
   online?: boolean; // ask OCSP responders / CRL servers when nothing is embedded
   relay?: boolean; // route network requests through the main thread (desktop shell)
 }

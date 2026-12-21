@@ -20,7 +20,7 @@ function identity(s: SignatureReport): { value: string; tone: Tone; detail?: str
   return {
     value: "Not verified",
     tone: "warn",
-    detail: c.selfSigned ? "Self-signed. Trust it only if it came from the signer." : `${c.issuer} isn't in your trusted certificates or the EU Trusted List.`,
+    detail: c.selfSigned ? "Self-signed. Trust it only if it came from the signer." : `${c.issuer} isn't in your trusted certificates or the built-in trust lists.`,
   };
 }
 
@@ -43,7 +43,7 @@ function timeRow(s: SignatureReport): { value: string; tone: Tone; detail?: stri
   if (!t.verified) return { value: "Timestamp invalid", tone: "bad", detail: "The timestamp doesn't match this signature, so the signer's clock is used." };
   return t.trusted
     ? { value: "Timestamp authority", tone: "muted", detail: `${fmtDate(t.time)} · ${t.tsa}${t.trustSource?.startsWith("EU") ? ` · ${t.trustSource}` : ""}` }
-    : { value: "Timestamp not verified", tone: "warn", detail: `${t.tsa} isn't in your trusted certificates or the EU Trusted List.` };
+    : { value: "Timestamp not verified", tone: "warn", detail: `${t.tsa} isn't in your trusted certificates or the built-in trust lists.` };
 }
 
 function CertChain({ chain, s }: { chain: CertSummary[]; s: SignatureReport }) {

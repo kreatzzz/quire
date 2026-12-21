@@ -10,7 +10,7 @@ A lightweight PDF viewer built on MuPDF, the engine behind SumatraPDF. It has Su
   - DocMDP certification level
   - whether the document changed after signing, with a **View signed version** action that opens the exact bytes the signer saw
   - per-device trusted certificates
-  - trust from the **EU Trusted List** (on by default, built into `public/trust/` by `bun scripts/build-trust.ts`, loaded only when verifying), with key usage and extended key usage checks; each signature says where its trust comes from
+  - trust from **government trust lists** (EU, Switzerland, India, US federal; on by default, built into `public/trust/` by `bun scripts/build-trust.ts`, loaded only when verifying), with key usage and extended key usage checks; each signature says where its trust comes from
   - **revocation** from OCSP responses and CRLs embedded in the document (DSS or the signature), with optional online OCSP/CRL checks in Trust settings
   - RFC 3161 signature timestamps give the validation time; document timestamps (ETSI.RFC3161) are recognised
 - **Digital signatures:** sign with a digital ID (PAdES, ETSI.CAdES.detached, signing-certificate-v2) in an empty signature field or a box you drag. The appearance shows your name, date, reason and location, and can include your drawn signature. Optional certification (DocMDP) and a timestamp server (PAdES B-T). Each signature is an incremental update, so earlier signatures stay valid.
@@ -125,7 +125,7 @@ scripts/*-check.ts        headless engine checks (bun scripts/engine-check.ts <p
 
 ## Limits
 
-- Signatures are verified against certificates you trust on this device and the EU Trusted List. Adobe's AATL is not included: Adobe distributes it only to Acrobat and Reader, and no licence allows redistributing it. A signature from another CA shows "Identity not verified" until you trust its root.
+- Signatures are verified against certificates you trust on this device and the bundled government trust lists: the EU Trusted List (27 EU and 3 EEA countries), the Swiss trusted list, and the roots of India's CCA and the US Federal PKI (pinned by fingerprint in `scripts/build-trust.ts`). Adobe's AATL is not included: Adobe distributes it only to Acrobat and Reader, and no licence allows redistributing it. A signature from another CA shows "Identity not verified" until you trust its root.
 - The EU list is stored as key hashes, so the anchor certificate must be in the signature or the DSS (or fetched through AIA when online checks are on). The list's own XML signatures are not verified when it is built. Only a synthetic EU entry has been tested, not a real qualified signature.
 - Online revocation and timestamp servers usually block browser requests (CORS); then Quire says "Couldn't check online". The desktop app is not blocked.
 - Smart cards and USB tokens are not supported (the `Signer` interface leaves room for them). A digital ID's backup can only be saved when it is created. PBMAC1-protected .p12 files skip the MAC check.

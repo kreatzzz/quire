@@ -1,8 +1,9 @@
 // Trust anchors and certification path validation.
 //
 // Anchors come from three places: the user's own digital IDs, certificates the
-// user chose to trust, and the EU Trusted List (public/trust/eutl.json, built by
-// scripts/build-trust.ts and fetched only when a signature is verified).
+// user chose to trust, and the bundled government lists (public/trust/eutl.json:
+// the EU and Swiss trusted lists plus the roots of India and the US federal PKI,
+// built by scripts/build-trust.ts and fetched only when a signature is verified).
 // Paths are validated at one moment (the timestamp, else the claimed signing
 // time): every certificate must be valid then, issuers must be CAs, and the
 // signer's key usage must allow signing.
@@ -37,6 +38,14 @@ const COUNTRIES: Record<string, string> = {
   IT: "Italy", LI: "Liechtenstein", LT: "Lithuania", LU: "Luxembourg", LV: "Latvia", MT: "Malta", NL: "Netherlands",
   NO: "Norway", PL: "Poland", PT: "Portugal", RO: "Romania", SE: "Sweden", SI: "Slovenia", SK: "Slovakia",
 };
+
+// Where an entry comes from, in the words the signature panel shows.
+function listName(s: EutlService): string {
+  if (s.c === "CH") return `Swiss Trusted List · ${s.name || s.tsp}`;
+  if (s.c === "IN") return `Root CA of India · ${s.name}`;
+  if (s.c === "US") return `US Federal PKI · ${s.name}`;
+  return `EU Trusted List · ${COUNTRIES[s.c] ?? s.c} · ${s.name || s.tsp}`;
+}
 
 // Statuses under which a service counted as qualified / supervised.
 const GOOD = new Set(["granted", "recognisedatnationallevel", "undersupervision", "accredited", "supervisionincessation"]);
@@ -116,7 +125,7 @@ export async function makeStore(user: string[], ids: string[], eutl: boolean | E
       if (!services?.length) return null;
       const good = services.find((s) => serviceAt(s, at));
       const s = good ?? services[0];
-      const source = `EU Trusted List · ${COUNTRIES[s.c] ?? s.c} · ${s.name || s.tsp}`;
+      const source = listName(s);
       if (!good) return { source, ok: false, note: "The trusted list shows this service wasn't qualified at that time." };
       const [now, since] = s.h[0];
       return GOOD.has(now) ? { source, ok: true } : { source, ok: true, note: `The service has been ${now} since ${dayFmt(since)}; it was qualified at that time.` };
