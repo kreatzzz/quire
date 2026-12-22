@@ -191,3 +191,7 @@ Plain verbs, short sentences, sentence case. Signature states say what happened 
 - Don't use icons to fill space: no hero circles, icon tiles, avatars or icons beside text that already says what it is. Icons belong on buttons that have no label.
 - Don't add a permanent toolbar row. New actions go in the palette first.
 - Don't call a drawn signature a "digital signature". It is ink, and the UI says so.
+
+## Logo
+
+A Q made from one sheet: a ring whose lower-right corner stays square, like paper, and is folded over. White on system blue (`#007aff`), with a pale blue fold. `public/icon.svg` is the only source; `bun scripts/icons.ts` makes every other size. Don't redraw it, outline it or use it as decoration inside the app.

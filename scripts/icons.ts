@@ -9,7 +9,7 @@ const bg = svg.match(/<rect[^>]*fill="([^"]+)"/)?.[1] ?? "#1b1a17";
 const glyph = svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "").replace(/<rect[^>]*\/>/, "");
 
 // Maskable: full-bleed background, glyph shrunk into the 80% safe zone.
-const maskable = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/><g transform="translate(32 32) scale(0.78) translate(-32 -32)">${glyph}</g></svg>`;
+const maskable = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="${bg}"/><g transform="translate(512 512) scale(0.86) translate(-512 -512)">${glyph}</g></svg>`;
 
 const png = (src: string, size: number) => new Resvg(src, { fitTo: { mode: "width", value: size } }).render().asPng();
 const out: [string, string, number][] = [
