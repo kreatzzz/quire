@@ -54,8 +54,25 @@ fn focus(app: &AppHandle) {
     }
 }
 
+/// Without a usable GPU, WebKitGTK paints through emulated OpenGL and takes about
+/// 10 seconds to show a page. Painting on the CPU takes 3 to 4.
+#[cfg(target_os = "linux")]
+fn paint_on_cpu_without_gpu() {
+    const FLAG: &str = "WEBKIT_SKIA_ENABLE_CPU_RENDERING";
+    let has_gpu = std::fs::read_dir("/dev/dri").is_ok_and(|dir| {
+        dir.flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with("renderD"))
+            .any(|e| std::fs::OpenOptions::new().read(true).write(true).open(e.path()).is_ok())
+    });
+    if !has_gpu && std::env::var_os(FLAG).is_none() {
+        std::env::set_var(FLAG, "1");
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    paint_on_cpu_without_gpu();
     tauri::Builder::default()
         // Must be first: a second launch forwards its files here and exits.
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {

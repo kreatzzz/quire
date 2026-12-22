@@ -2,6 +2,8 @@
 // packages are imported dynamically, only when running inside the desktop app.
 
 export const isNative = "__TAURI_INTERNALS__" in window;
+// WebKitGTK often draws without a GPU, where blurring the toolbars takes seconds a frame.
+if (isNative && navigator.userAgent.includes("Linux")) document.documentElement.dataset.solid = "";
 
 const tauri = () =>
   Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event"), import("@tauri-apps/plugin-fs"), import("@tauri-apps/plugin-dialog")]).then(

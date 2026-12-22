@@ -133,6 +133,10 @@ body {
   box-shadow: var(--rim), var(--float-shadow);
 }
 
+:root[data-solid] .glass {
+  background: var(--material-solid);
+  backdrop-filter: none;
+}
 @media (prefers-reduced-transparency: reduce) {
   .glass {
     background: var(--material-solid);

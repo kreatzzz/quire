@@ -135,7 +135,8 @@ export function Viewer({ info }: { info: DocInfo }) {
     const next = clampZoom(effFit === "width" ? Math.min(byWidth, 4) : byPage);
     if (next === get().zoom) return;
     // A panel or window resize shouldn't move the reader; layout switches hold their own page.
-    if (keep.current === null) viewer.anchorCenter();
+    // At the very top, staying put keeps the top of the first page in view.
+    if (keep.current === null && ref.current!.scrollTop > 0) viewer.anchorCenter();
     set({ zoom: next });
   }, [effFit, size.w, size.h, info, spread, rows, rowOfPage, pad, presenting]);
 
