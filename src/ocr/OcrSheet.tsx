@@ -46,7 +46,7 @@ export default function OcrSheet() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/10 pt-[72px]" onPointerDown={() => !status && close()}>
+    <div className="scrim fixed inset-0 z-50 flex items-start justify-center bg-black/10 pt-[72px]" onPointerDown={() => !status && close()}>
       <form
         role="dialog"
         aria-label="Recognize text"

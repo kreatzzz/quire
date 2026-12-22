@@ -8,6 +8,7 @@ import { Segmented } from "../ui/IconButton";
 import { cropPages } from "./actions";
 import { primaryButton, quietButton, sheetButton } from "./Sheet";
 import { setOrg } from "./state";
+import { useInset } from "../ui/Sidebar";
 
 const MIN = 24; // pt
 type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
@@ -109,8 +110,7 @@ export default function CropOverlay({ page }: { page: number }) {
 
   const [x0, y0, x1, y1] = rect;
   // Centre the bar on the page area, like the Dock, not on the window.
-  const area = host?.closest(".overflow-auto")?.getBoundingClientRect();
-  const barX = area ? area.left + area.width / 2 : window.innerWidth / 2;
+  const inset = useInset();
   return (
     <>
       {host &&
@@ -133,8 +133,8 @@ export default function CropOverlay({ page }: { page: number }) {
           </div>,
           host,
         )}
-      <div role="toolbar" aria-label="Crop" className="glass animate-rise fixed top-[64px] z-40 flex -translate-x-1/2 items-center gap-2 rounded-full py-1.5 pr-1.5 pl-4"
-        style={{ left: barX }}
+      <div role="toolbar" aria-label="Crop" className="glass animate-rise fixed top-[64px] left-1/2 z-40 flex items-center gap-2 rounded-full py-1.5 pr-1.5 pl-4 transition-[translate] duration-300"
+        style={{ translate: `calc(-50% + ${inset / 2}px)` }}
       >
         <span className="tabular text-[12.5px] whitespace-nowrap text-ink-2">
           {Math.round(x1 - x0)} × {Math.round(y1 - y0)} pt

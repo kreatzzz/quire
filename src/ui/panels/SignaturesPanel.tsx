@@ -48,7 +48,7 @@ function timeRow(s: SignatureReport): { value: string; tone: Tone; detail?: stri
 
 function CertChain({ chain, s }: { chain: CertSummary[]; s: SignatureReport }) {
   return (
-    <div className="animate-rise border-t border-line bg-surface-2/50 px-3.5 py-3">
+    <div className="animate-fade border-t border-line bg-surface-2/50 px-3.5 py-3">
       <ol className="space-y-3">
         {chain.map((c, i) => (
           <li key={c.fingerprint} className="flex" style={{ paddingLeft: i * 12 }}>

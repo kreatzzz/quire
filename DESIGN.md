@@ -87,7 +87,10 @@ motion:
     timingFunction: cubic-bezier(0.32, 0.72, 0, 1)
   press:
     duration: 150ms
-    timingFunction: ease-out
+    timingFunction: cubic-bezier(0.32, 0.72, 0, 1)
+  exit:
+    duration: 150ms
+    timingFunction: cubic-bezier(0.32, 0.72, 0, 1)
 components:
   glass:
     backgroundColor: "{colors.light.material}"
@@ -136,7 +139,7 @@ Four floating pieces sit over a full-bleed canvas:
 
 1. **Top bar.** Capsules. On the left: open, then document title and page count. On the right: signature status, undo/redo, then layout, appearance, print, save and commands.
 2. **Rail.** A vertical capsule of seven panel toggles, centred on the left edge.
-3. **Panel.** 312px wide, translucent, 22px radius. The viewer slides right to make room, so the panel never covers a page.
+3. **Panel.** 312px wide, translucent, 22px radius. Pages re-centre in the space beside it, so it never covers a fitted page; when zoomed in, pages pass underneath.
 4. **Dock.** A capsule at bottom centre with tools, swatches when relevant, page field and zoom. It centres on the page area, not the window.
 
 Pages sit 16px apart with 64px clear above and 112px below. Two-page and book layouts share a 16px gutter; book view puts the cover alone on the right.
@@ -151,7 +154,21 @@ Bars and buttons are capsules (full radius). Controls inside panels use 9px, gro
 
 ## Motion & Micro-interaction
 
-One curve, `cubic-bezier(0.32, 0.72, 0, 1)`, stands in for a critically damped spring. Menus rise 4px and grow from 0.97 in 220ms, from their trigger's corner. Panels slide and scale in 300ms. Segmented controls and switches move their thumb on the same curve. Buttons scale to 0.92 when pressed. Zoom has no animation: the old bitmap stretches until the sharp one lands. Reduced motion shortens everything to 1ms.
+One curve, `cubic-bezier(0.32, 0.72, 0, 1)`, stands in for a critically damped spring. It is the Tailwind default, so a plain `transition` is already right. Three speeds:
+
+- **150ms:** press, hover, and everything that leaves.
+- **220ms:** menus, sheets, toasts, control thumbs, chevrons.
+- **300ms:** things that travel: the side panel, the pages and dock beside it, reordered thumbnails.
+
+Rules:
+
+- Floating surfaces use `animate-rise`: up 4px, from 0.97, out of their trigger's corner. They leave by the same path; `src/ui/motion.ts` does that for every `animate-rise` surface, so don't write exits by hand. It must be positioned absolute or fixed, or sit in a `scrim`.
+- Parts revealed in place (disclosures, dock options) use `animate-fade`. They don't move.
+- The command palette has no animation. It is a keyboard tool, used constantly.
+- Buttons press to 0.97, icon buttons to 0.94.
+- Only transform, opacity and colour animate, never size or position. Opening a panel lays the pages out once, then glides them there.
+- Zoom has no animation: the old bitmap stretches until the sharp one lands.
+- Reduced motion keeps fades and colour changes and drops all movement.
 
 ## Voice & Content Strategy
 

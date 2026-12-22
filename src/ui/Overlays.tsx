@@ -40,7 +40,7 @@ export function PasswordPrompt() {
           className="mt-5 h-10 w-full rounded-[10px] bg-surface-2 px-3 text-[14px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent/50"
           style={{ userSelect: "text" }}
         />
-        <button className="mt-3 h-10 w-full rounded-[10px] bg-accent text-[14px] font-medium text-accent-ink transition-transform active:scale-[0.98]">Unlock</button>
+        <button className="mt-3 h-10 w-full rounded-[10px] bg-accent text-[14px] font-medium text-accent-ink transition-transform active:scale-[0.97]">Unlock</button>
       </form>
     </div>
   );

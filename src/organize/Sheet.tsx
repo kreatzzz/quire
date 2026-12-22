@@ -13,7 +13,7 @@ export function Sheet({
   children: React.ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/10 pt-[72px]" onPointerDown={onClose}>
+    <div className="scrim fixed inset-0 z-50 flex items-start justify-center bg-black/10 pt-[72px]" onPointerDown={onClose}>
       <form
         role="dialog"
         aria-label={label}

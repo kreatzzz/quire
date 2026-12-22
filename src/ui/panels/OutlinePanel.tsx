@@ -19,7 +19,7 @@ function Node({ node, depth, active }: { node: OutlineNode; depth: number; activ
             aria-label={open ? "Collapse" : "Expand"}
             className="grid size-6 shrink-0 place-items-center text-ink-3 hover:text-ink"
           >
-            <ChevronRight size={13} className={`transition-transform duration-150 ${open ? "rotate-90" : ""}`} />
+            <ChevronRight size={13} className={`transition-transform duration-220 ${open ? "rotate-90" : ""}`} />
           </button>
         ) : (
           <span className="size-6 shrink-0" />

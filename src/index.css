@@ -85,8 +85,10 @@
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, monospace;
   --shadow-paper: var(--paper-shadow);
   --shadow-float: var(--float-shadow);
-  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  /* One curve, three speeds: 150 press and hover (default), 220 menus and thumbs, 300 panels. */
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --default-transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  --default-transition-duration: 150ms;
 }
 
 html,
@@ -172,8 +174,33 @@ body {
   }
 }
 
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dim {
+  from {
+    background-color: transparent;
+  }
+}
+
+/* Floating surfaces rise in; motion.ts fades them out. */
 .animate-rise {
   animation: rise 220ms var(--ease-spring);
+}
+/* Parts revealed in place only fade, so nothing around them seems to move. */
+.animate-fade {
+  animation: fade 220ms var(--ease-spring);
+}
+.scrim {
+  animation: dim 220ms var(--ease-spring);
+}
+.animate-rise[data-leaving],
+.scrim[data-leaving],
+.scrim[data-leaving] .animate-rise {
+  animation: none;
+  pointer-events: none;
 }
 
 body {
@@ -187,11 +214,14 @@ body {
   }
 }
 
+/* Reduced motion keeps fades and colour changes and drops movement. */
 @media (prefers-reduced-motion: reduce) {
+  .animate-rise {
+    animation-name: fade;
+  }
   *,
   *::before,
   *::after {
-    animation-duration: 1ms !important;
-    transition-duration: 1ms !important;
+    transition-property: opacity, color, background-color, box-shadow !important;
   }
 }

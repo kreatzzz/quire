@@ -64,7 +64,7 @@ export default function CombineSheet({ initial }: { initial: File[] }) {
             key={fileKey(f)}
             onPointerDown={(e) => onPointerDown(e, i)}
             className={`flex cursor-grab items-center gap-3 pr-1.5 pl-3 select-none ${
-              drag?.from === i ? "z-10 cursor-grabbing rounded-[10px] bg-surface shadow-float" : "transition-transform duration-300 ease-spring"
+              drag?.from === i ? "z-10 cursor-grabbing rounded-[10px] bg-surface shadow-float" : "transition-transform duration-300"
             } ${i ? "border-t border-line" : ""}`}
             style={{ height: ROW, transform: `translateY(${offset(i)}px)`, touchAction: "none" }}
           >

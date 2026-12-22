@@ -57,7 +57,7 @@ function Pad() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/20" onPointerDown={close}>
+    <div className="scrim fixed inset-0 z-50 grid place-items-center bg-black/20" onPointerDown={close}>
       <div role="dialog" aria-label="Draw your signature" className="glass animate-rise w-[500px] max-w-[calc(100vw-32px)] rounded-[22px] p-5" onPointerDown={(e) => e.stopPropagation()}>
         <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">Your signature</h2>
         <p className="mt-1 text-[12.5px] leading-snug text-ink-2">Draw it once. It stays on this device and is placed as ink, not as a certificate-based digital signature.</p>

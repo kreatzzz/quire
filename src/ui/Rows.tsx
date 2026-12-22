@@ -34,7 +34,7 @@ export function ActionRow({ children, onClick, expanded, tone = "accent" }: { ch
   return (
     <button onClick={onClick} aria-expanded={expanded} className={`${ROW} flex w-full items-center gap-3 text-left transition-colors hover:bg-surface-2 active:bg-surface-3`}>
       <span className={`flex-1 text-[13.5px] ${tone === "bad" ? "text-bad" : "text-accent"}`}>{children}</span>
-      {tone === "accent" && <ChevronRight size={15} strokeWidth={2} className={`text-ink-3 transition-transform duration-300 ease-spring ${expanded ? "rotate-90" : ""}`} />}
+      {tone === "accent" && <ChevronRight size={15} strokeWidth={2} className={`text-ink-3 transition-transform duration-220 ${expanded ? "rotate-90" : ""}`} />}
     </button>
   );
 }

@@ -43,7 +43,7 @@ export function SelectionBar({ index, scale }: { index: number; scale: number })
           title={a.label}
           aria-label={a.label}
           onClick={() => void run(a)}
-          className="grid size-8 place-items-center rounded-md text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink active:scale-95"
+          className="grid size-8 place-items-center rounded-md text-ink-2 transition hover:bg-surface-2 hover:text-ink active:scale-[0.94]"
         >
           <a.icon size={16} strokeWidth={1.75} />
         </button>

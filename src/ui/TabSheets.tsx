@@ -7,7 +7,7 @@ const close = () => set({ sheet: null });
 // A sheet drops from the top bar, macOS style, over a faint scrim.
 function Sheet({ label, children, onSubmit }: { label: string; children: React.ReactNode; onSubmit: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/10 pt-[72px]" onPointerDown={close}>
+    <div className="scrim fixed inset-0 z-50 flex items-start justify-center bg-black/10 pt-[72px]" onPointerDown={close}>
       <form
         role="dialog"
         aria-label={label}

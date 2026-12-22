@@ -8,6 +8,7 @@ import { INK_COLORS, MARKUP_COLORS, sameRGB } from "./palette";
 import { loadSignature } from "../viewer/signature";
 import { KEYS, MARKUP_ICONS, MarkupMenu, MarkupOptions } from "../markup/MarkupMenu";
 import { isMarkupTool, setMarkupPrefs } from "../markup/prefs";
+import { useInset } from "./Sidebar";
 
 export const TOOLS: { id: Tool; label: string; icon: typeof Hand; key: string; markup?: boolean }[] = [
   { id: "select", label: "Select", icon: MousePointer2, key: "V" },
@@ -159,7 +160,7 @@ function Swatches() {
   const list = tool === "draw" ? INK_COLORS : MARKUP_COLORS;
   const cur = tool === "draw" ? ink : color;
   return (
-    <div className="animate-rise flex items-center gap-1.5 px-1.5">
+    <div className="animate-fade flex items-center gap-1.5 px-1.5">
       {list.map((c) => (
         <button
           key={c.name}
@@ -167,7 +168,7 @@ function Swatches() {
           aria-label={c.name}
           aria-pressed={sameRGB(cur, c.rgb)}
           onClick={() => set(tool === "draw" ? { ink: c.rgb } : { color: c.rgb })}
-          className={`size-[18px] rounded-full shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.15)] ring-offset-2 ring-offset-material-solid transition-transform duration-150 hover:scale-110 ${sameRGB(cur, c.rgb) ? "ring-2 ring-accent" : ""}`}
+          className={`size-[18px] rounded-full shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.15)] ring-offset-2 ring-offset-material-solid transition-transform hover:scale-110 ${sameRGB(cur, c.rgb) ? "ring-2 ring-accent" : ""}`}
           style={{ background: rgbCss(c.rgb) }}
         />
       ))}
@@ -180,9 +181,14 @@ export function Dock() {
   const page = useStore((s) => s.page);
   const count = useStore((s) => s.info?.pageCount ?? 0);
   const readOnly = useStore((s) => !!s.revision);
+  const inset = useInset();
 
   return (
-    <div className="glass absolute bottom-4 left-1/2 z-30 flex h-12 -translate-x-1/2 items-center rounded-full px-1.5 whitespace-nowrap">
+    // Centred on the pages, not the window; it glides with them when a panel opens.
+    <div
+      className="glass absolute bottom-4 left-1/2 z-30 flex h-12 items-center rounded-full px-1.5 whitespace-nowrap transition-[translate] duration-300"
+      style={{ translate: `calc(-50% + ${inset / 2}px)` }}
+    >
       <div role="toolbar" aria-label="Tools" className="flex items-center gap-0.5">
         {TOOLS.filter((t) => !t.markup).map((t) => (
           <Fragment key={t.id}>

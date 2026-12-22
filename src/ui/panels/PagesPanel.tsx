@@ -8,9 +8,9 @@ import { get, useStore, viewer } from "../../store";
 import { schedule } from "../../viewer/scheduler";
 import { IconButton } from "../IconButton";
 import { PanelHeader } from "./PanelHeader";
+import { MOVE, reduced } from "../motion";
 
 const THUMB_W = 112;
-const SPRING = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 const Thumb = memo(function Thumb({
   index,
@@ -67,13 +67,13 @@ const Thumb = memo(function Thumb({
       aria-selected={selected}
       aria-current={active ? "page" : undefined}
       aria-label={`Page ${label}`}
-      className={`flex flex-col items-center gap-1.5 rounded-[12px] p-2 transition-[background-color,opacity] duration-150 ${selected ? "bg-accent/12" : ""} ${
+      className={`flex flex-col items-center gap-1.5 rounded-[12px] p-2 transition-[background-color,opacity] ${selected ? "bg-accent/12" : ""} ${
         lifted ? "opacity-35" : ""
       }`}
     >
       <div
         data-thumb
-        className={`relative overflow-hidden rounded-[3px] bg-white transition-shadow duration-150 ${
+        className={`relative overflow-hidden rounded-[3px] bg-white transition-shadow ${
           active ? "shadow-[0_0_0_2px_var(--accent)]" : "shadow-paper hover:shadow-[0_0_0_2px_var(--line-strong)]"
         }`}
         style={{ width: THUMB_W, height }}
@@ -126,13 +126,13 @@ export function PagesPanel() {
       const k = Number(el.dataset.key);
       const p = { x: el.offsetLeft, y: el.offsetTop };
       next.set(k, p);
-      if (!keyed.moved) return;
+      if (!keyed.moved || reduced()) return;
       const old = nodes.current.get(k);
       const near = (y: number) => y > view.top && y < view.bottom;
       if (!old) {
-        if (near(p.y)) el.animate([{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: SPRING });
+        if (near(p.y)) el.animate([{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "none" }], MOVE);
       } else if ((old.x !== p.x || old.y !== p.y) && (near(old.y) || near(p.y))) {
-        el.animate([{ transform: `translate(${old.x - p.x}px, ${old.y - p.y}px)` }, { transform: "none" }], { duration: 380, easing: SPRING });
+        el.animate([{ transform: `translate(${old.x - p.x}px, ${old.y - p.y}px)` }, { transform: "none" }], MOVE);
       }
     });
     nodes.current = next;
@@ -319,7 +319,7 @@ export function PagesPanel() {
         {marker && (
           <span
             aria-hidden
-            className="pointer-events-none absolute top-0 left-0 w-[3px] rounded-full bg-accent transition-transform duration-200 ease-spring"
+            className="pointer-events-none absolute top-0 left-0 w-[3px] rounded-full bg-accent transition-transform"
             style={{ height: marker.h, transform: `translate(${marker.x}px, ${marker.y}px)` }}
           />
         )}

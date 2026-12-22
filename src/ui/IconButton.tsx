@@ -16,7 +16,7 @@ export function IconButton({ icon: Icon, label, shortcut, active, size = "md", c
       aria-label={label}
       aria-pressed={active}
       title={shortcut ? `${label}  ${shortcut}` : label}
-      className={`relative grid shrink-0 place-items-center rounded-[9px] transition-[background-color,color,transform] duration-150 active:scale-[0.92] disabled:pointer-events-none disabled:opacity-30 ${
+      className={`relative grid shrink-0 place-items-center rounded-[9px] transition-[background-color,color,transform] active:scale-[0.94] disabled:pointer-events-none disabled:opacity-30 ${
         size === "sm" ? "size-8" : "size-9"
       } ${active ? "bg-accent/15 text-accent" : "text-ink/75 hover:bg-surface-2 hover:text-ink"} ${className}`}
       {...rest}
@@ -54,7 +54,7 @@ export function Segmented<T extends string>({
     <div role="radiogroup" aria-label={label} className="relative grid rounded-[9px] bg-surface-2 p-0.5" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
       <span
         aria-hidden
-        className="absolute inset-y-0.5 left-0.5 rounded-[7px] bg-surface shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_2px_6px_rgb(0_0_0/0.1)] transition-transform duration-300 ease-spring dark:bg-[#636366]"
+        className="absolute inset-y-0.5 left-0.5 rounded-[7px] bg-surface shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_2px_6px_rgb(0_0_0/0.1)] transition-transform duration-220 dark:bg-[#636366]"
         style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${i * 100}%)` }}
       />
       {options.map((o) => (
@@ -80,10 +80,10 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors duration-200 ${checked ? "bg-ok dark:bg-ok" : "bg-surface-3"}`}
+      className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors duration-220 ${checked ? "bg-ok dark:bg-ok" : "bg-surface-3"}`}
     >
       <span
-        className={`absolute top-[2px] left-[2px] size-[18px] rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.25)] transition-transform duration-300 ease-spring ${checked ? "translate-x-4" : ""}`}
+        className={`absolute top-[2px] left-[2px] size-[18px] rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.25)] transition-transform duration-220 ${checked ? "translate-x-4" : ""}`}
       />
     </button>
   );

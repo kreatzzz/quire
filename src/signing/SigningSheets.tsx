@@ -42,7 +42,7 @@ function useEscape(onClose: () => void) {
 function Sheet({ title, subtitle, children, footer }: { title: string; subtitle: string; children: React.ReactNode; footer?: React.ReactNode }) {
   useEscape(closeSheets);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/20" onPointerDown={closeSheets}>
+    <div className="scrim fixed inset-0 z-50 grid place-items-center bg-black/20" onPointerDown={closeSheets}>
       <div
         role="dialog"
         aria-label={title}
@@ -186,7 +186,7 @@ function SignSheet() {
       </section>
 
       {more && (
-        <section className="animate-rise space-y-4">
+        <section className="animate-fade space-y-4">
           <div>
             <SectionTitle>Certify</SectionTitle>
             <div className={alreadySigned ? "pointer-events-none opacity-40" : ""}>
@@ -227,7 +227,7 @@ function IdRow({ id, onChange }: { id: DigitalId; onChange: () => void }) {
         </span>
       </button>
       {open && (
-        <div className="animate-rise border-t border-line bg-surface-2/50 px-3.5 py-2.5 text-[13px]">
+        <div className="animate-fade border-t border-line bg-surface-2/50 px-3.5 py-2.5 text-[13px]">
           <p className="text-[12px] leading-snug text-ink-2">
             {id.origin === "created" ? "Created on this device" : "Imported"} {dayFmt.format(id.createdAt)}. Share the certificate with people who need to trust your signatures.
           </p>

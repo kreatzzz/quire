@@ -123,7 +123,7 @@ export function MarkupOptions() {
   const isText = tool === "textbox";
   const cur = isText ? text : stroke;
   return (
-    <div className="animate-rise flex items-center gap-1.5 px-1.5">
+    <div className="animate-fade flex items-center gap-1.5 px-1.5">
       {INK_COLORS.map((c) => (
         <button
           key={c.name}
@@ -131,7 +131,7 @@ export function MarkupOptions() {
           aria-label={c.name}
           aria-pressed={sameRGB(cur, c.rgb)}
           onClick={() => setMarkupPrefs(isText ? { text: c.rgb } : { stroke: c.rgb })}
-          className={`size-[18px] rounded-full shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.15)] ring-offset-2 ring-offset-material-solid transition-transform duration-150 hover:scale-110 ${sameRGB(cur, c.rgb) ? "ring-2 ring-accent" : ""}`}
+          className={`size-[18px] rounded-full shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.15)] ring-offset-2 ring-offset-material-solid transition-transform hover:scale-110 ${sameRGB(cur, c.rgb) ? "ring-2 ring-accent" : ""}`}
           style={{ background: rgbCss(c.rgb) }}
         />
       ))}

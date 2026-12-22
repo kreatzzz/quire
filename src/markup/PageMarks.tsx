@@ -23,7 +23,7 @@ export function PageMarks({ index, scale }: { index: number; scale: number }) {
           : null,
       )}
       {spoken?.map((r, k) => (
-        <div key={`s${k}`} className="pointer-events-none absolute rounded-[3px] bg-accent/20 mix-blend-multiply transition-[left,top,width,height] duration-100" style={box(r)} />
+        <div key={`s${k}`} className="pointer-events-none absolute rounded-[3px] bg-accent/20 mix-blend-multiply transition-[left,top,width,height]" style={box(r)} />
       ))}
     </>
   );

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DocInfo } from "../engine/types";
 import { get, set, useStore, viewer, type Layout as Mode } from "../store";
+import { MOVE, reduced, scrolling } from "../ui/motion";
+import { useInset } from "../ui/Sidebar";
 import { PX_PER_PT } from "./geometry";
 import { PageView } from "./PageView";
 
@@ -86,7 +88,10 @@ export function Viewer({ info }: { info: DocInfo }) {
   const continuous = useStore((s) => s.continuous) && !presenting;
   const page = useStore((s) => s.page);
   const jump = useStore((s) => s.jump);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const inset = useInset();
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  // The scroller spans the window, so pages pass under the panel; they lay out beside it.
+  const size = { w: box.w && Math.max(1, box.w - inset), h: box.h };
   const [view, setView] = useState({ top: 0, bottom: 0, left: 0, right: 0 });
   // Zooming keeps the point under the cursor fixed; this holds it until layout.
   const anchor = useRef<{ page: number; fx: number; fy: number; cx: number; cy: number } | null>(null);
@@ -122,36 +127,18 @@ export function Viewer({ info }: { info: DocInfo }) {
     [info, scale, spread, contentW, pad, geo, rows, mode],
   );
 
-  // Fit modes recompute zoom whenever the viewport, layout or document changes.
-  const effFit = presenting ? "page" : fit;
-  useEffect(() => {
-    if (!effFit || !size.w) return;
-    const widest = Math.max(...info.pages.map((p) => p.width));
-    const span = spread ? widest * 2 + GAP / PX_PER_PT : widest;
-    const row = rows[rowOfPage[get().page] ?? 0];
-    const rowH = Math.max(...row.map((p) => info.pages[p].height));
-    const byWidth = (size.w - pad.x * 2) / (span * PX_PER_PT);
-    const byPage = Math.min(byWidth, (size.h - pad.top - (presenting ? 0 : 72)) / (rowH * PX_PER_PT));
-    const next = clampZoom(effFit === "width" ? Math.min(byWidth, 4) : byPage);
-    if (next === get().zoom) return;
-    // A panel or window resize shouldn't move the reader; layout switches hold their own page.
-    // At the very top, staying put keeps the top of the first page in view.
-    if (keep.current === null && ref.current!.scrollTop > 0) viewer.anchorCenter();
-    set({ zoom: next });
-  }, [effFit, size.w, size.h, info, spread, rows, rowOfPage, pad, presenting]);
-
   const measure = useCallback(() => {
     const el = ref.current;
     if (!el) return;
-    setView({ top: el.scrollTop, bottom: el.scrollTop + el.clientHeight, left: el.scrollLeft, right: el.scrollLeft + el.clientWidth });
+    setView({ top: el.scrollTop, bottom: el.scrollTop + el.clientHeight, left: el.scrollLeft - inset, right: el.scrollLeft - inset + el.clientWidth });
     if (only !== null) return; // paging: the page is whichever row is shown
     const p = rows[geo.shown[rowAt(geo.rowTops, el.scrollTop + el.clientHeight * 0.4)]][0];
     if (p !== get().page) set({ page: p });
-  }, [geo, rows, only]);
+  }, [geo, rows, only, inset]);
 
   useLayoutEffect(() => {
     const el = ref.current!;
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -182,10 +169,10 @@ export function Viewer({ info }: { info: DocInfo }) {
       anchor.current = null;
       const p = info.pages[a.page];
       el.scrollTop = geo.tops[a.page] + a.fy * p.height * scale - a.cy;
-      el.scrollLeft = leftOf(a.page) + a.fx * p.width * scale - a.cx;
+      el.scrollLeft = inset + leftOf(a.page) + a.fx * p.width * scale - a.cx;
     }
     measure();
-  }, [geo, scale, info, measure, leftOf]);
+  }, [geo, scale, info, measure, leftOf, inset]);
 
   // Paging: land at the top (or the bottom, going backwards) of the new row.
   useLayoutEffect(() => {
@@ -211,12 +198,12 @@ export function Viewer({ info }: { info: DocInfo }) {
         if (rowOfPage[target] !== rowOfPage[cur]) {
           landing.current = y ? top : "top";
           set({ page: target });
-        } else el.scrollTo({ top, behavior: "smooth" });
+        } else el.scrollTo({ top, behavior: scrolling() });
         return;
       }
       const g = layoutPages(info, s, rows, null, pad, spread);
       const top = g.tops[target] + (y ? y * s : 0) - (y ? el.clientHeight * 0.3 : pad.top - 12);
-      el.scrollTo({ top, behavior: Math.abs(el.scrollTop - top) < el.clientHeight * 3 ? "smooth" : "auto" });
+      el.scrollTo({ top, behavior: Math.abs(el.scrollTop - top) < el.clientHeight * 3 ? scrolling() : "auto" });
     },
     [info, rows, rowOfPage, continuous, pad, spread],
   );
@@ -257,7 +244,7 @@ export function Viewer({ info }: { info: DocInfo }) {
       if (presenting) return flip(dy > 0 ? 1 : -1);
       const atEnd = dy > 0 ? el.scrollTop + el.clientHeight >= el.scrollHeight - 2 : el.scrollTop <= 0;
       if (!continuous && atEnd) return flip(dy > 0 ? 1 : -1);
-      el.scrollBy({ top: dy, behavior: Math.abs(dy) > 100 ? "smooth" : "auto" });
+      el.scrollBy({ top: dy, behavior: Math.abs(dy) > 100 ? scrolling() : "auto" });
     };
   }, [go, flip, continuous, presenting]);
 
@@ -270,13 +257,13 @@ export function Viewer({ info }: { info: DocInfo }) {
       const p = info.pages[page];
       anchor.current = {
         page,
-        fx: (el.scrollLeft + cx - leftOf(page)) / (p.width * scale),
+        fx: (el.scrollLeft + cx - inset - leftOf(page)) / (p.width * scale),
         fy: (y - geo.tops[page]) / (p.height * scale),
         cx,
         cy,
       };
     },
-    [geo, rows, info, scale, leftOf],
+    [geo, rows, info, scale, leftOf, inset],
   );
 
   // Ctrl/Cmd + wheel (and trackpad pinch) zooms around the cursor. Without
@@ -310,9 +297,9 @@ export function Viewer({ info }: { info: DocInfo }) {
   useEffect(() => {
     viewer.anchorCenter = () => {
       const el = ref.current;
-      if (el) anchorAt(el.clientWidth / 2, el.clientHeight / 2);
+      if (el) anchorAt((inset + el.clientWidth) / 2, el.clientHeight / 2);
     };
-  }, [anchorAt]);
+  }, [anchorAt, inset]);
 
   // Leaving a tab saves where the viewer is; showing it again puts it back.
   useEffect(() => {
@@ -340,6 +327,58 @@ export function Viewer({ info }: { info: DocInfo }) {
     hold(jump);
     if (only === null) ref.current!.scrollTop = geo.tops[jump] - pad.top + 12;
   }, [jump, size.w, hold, only, geo, pad]);
+
+  // Fit modes recompute zoom whenever the viewport, layout or document changes.
+  // Before paint, and after the effects above have settled scroll and held pages.
+  const effFit = presenting ? "page" : fit;
+  useLayoutEffect(() => {
+    if (!effFit || !size.w) return;
+    const widest = Math.max(...info.pages.map((p) => p.width));
+    const span = spread ? widest * 2 + GAP / PX_PER_PT : widest;
+    const row = rows[rowOfPage[get().page] ?? 0];
+    const rowH = Math.max(...row.map((p) => info.pages[p].height));
+    const byWidth = (size.w - pad.x * 2) / (span * PX_PER_PT);
+    const byPage = Math.min(byWidth, (size.h - pad.top - (presenting ? 0 : 72)) / (rowH * PX_PER_PT));
+    const next = clampZoom(effFit === "width" ? Math.min(byWidth, 4) : byPage);
+    if (next === get().zoom) return;
+    // A panel or window resize shouldn't move the reader; layout switches hold their own page.
+    // At the very top, staying put keeps the top of the first page in view.
+    if (keep.current === null && ref.current!.scrollTop > 0) anchorAt(inset + size.w / 2, size.h / 2);
+    set({ zoom: next });
+  }, [effFit, size.w, size.h, info, spread, rows, rowOfPage, pad, presenting, inset, anchorAt]);
+
+  // Opening a side panel re-centres and re-zooms the pages in one step. Then they
+  // glide there from where they were: one transform, no layout or drawing per frame.
+  const content = useRef<HTMLDivElement>(null);
+  const place = (p: number) => ({
+    x: leftOf(p) + (info.pages[p].width * scale) / 2,
+    y: geo.tops[p],
+    ox: inset - ref.current!.scrollLeft,
+    oy: -ref.current!.scrollTop,
+    scale,
+  });
+  const now = useRef(place);
+  const was = useRef({ inset, presenting, page, at: null as ReturnType<typeof place> | null });
+  useLayoutEffect(() => {
+    now.current = place;
+    const old = was.current;
+    was.current = { inset, presenting, page, at: place(page) };
+    if (old.inset === inset || old.presenting || presenting || !old.at || reduced()) return;
+    const el = content.current!;
+    // Where the page is on screen, counting a glide that is still running.
+    const m = new DOMMatrix(getComputedStyle(el).transform);
+    const { x, y, ox, oy, scale: s0 } = old.at;
+    // A microtask waits for the fit zoom, which renders again before the paint.
+    queueMicrotask(() => {
+      const to = now.current(old.page);
+      const k = (m.a * s0) / to.scale;
+      const tx = ox + m.a * x + m.e - to.ox - k * to.x;
+      const ty = oy + m.a * y + m.f - to.oy - k * to.y;
+      if (Number.isNaN(ty)) return;
+      el.getAnimations().forEach((a) => a.cancel());
+      el.animate({ transform: [`translate(${tx}px, ${ty}px) scale(${k})`, "none"] }, MOVE);
+    });
+  });
 
   // Hand tool: drag the canvas. Middle-drag works with any tool.
   const onPointerDown = (e: React.PointerEvent) => {
@@ -383,7 +422,7 @@ export function Viewer({ info }: { info: DocInfo }) {
       className={`scroll-quiet absolute inset-0 overflow-auto ${presenting ? "bg-black" : ""} ${tool === "hand" ? "cursor-grab data-[dragging]:cursor-grabbing" : ""}`}
       style={{ overflowAnchor: "none" }}
     >
-      <div className="relative" style={{ width: contentW, height: presenting ? size.h : geo.height }}>
+      <div ref={content} className="relative origin-top-left" style={{ marginLeft: inset, width: contentW, height: presenting ? size.h : geo.height }}>
         {visible.map((i) => {
           const p = info.pages[i];
           const w = Math.round(p.width * scale);

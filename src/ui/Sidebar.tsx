@@ -11,7 +11,10 @@ import { PagesPanel } from "./panels/PagesPanel";
 import { SearchPanel } from "./panels/SearchPanel";
 import { SignaturesPanel } from "./panels/SignaturesPanel";
 
-export const PANEL_WIDTH = 312;
+const PANEL_WIDTH = 312;
+
+// How much of the window's left side an open panel covers; pages centre in the rest.
+export const useInset = () => useStore((s) => (s.panel && !s.presenting ? PANEL_WIDTH + 68 : 0));
 
 const ITEMS: { id: Panel; label: string; icon: typeof Files; shortcut?: string }[] = [
   { id: "pages", label: "Pages", icon: Files },
@@ -65,7 +68,8 @@ export function Sidebar() {
   return (
     <aside
       aria-label="Side panel"
-      className={`glass absolute top-[60px] bottom-3 left-[68px] z-20 overflow-hidden rounded-[22px] transition-[opacity,transform] duration-300 ease-spring ${
+      inert={!panel}
+      className={`glass absolute top-[60px] bottom-3 left-[68px] z-20 overflow-hidden rounded-[22px] transition duration-300 ${
         panel ? "translate-x-0 scale-100 opacity-100" : "pointer-events-none -translate-x-4 scale-[0.98] opacity-0"
       }`}
       style={{ width: PANEL_WIDTH }}

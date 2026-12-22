@@ -63,7 +63,7 @@ function Palette({ onOpen }: { onOpen: () => void }) {
       <div
         role="dialog"
         aria-label="Commands"
-        className="glass animate-rise w-[600px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[22px]"
+        className="glass w-[600px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[22px]"
         onPointerDown={(e) => e.stopPropagation()}
       >
         <label className="flex h-14 items-center gap-3 border-b border-line px-5">

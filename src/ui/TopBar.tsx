@@ -25,7 +25,7 @@ export function SignatureSeal() {
     <button
       onClick={() => set((s) => ({ panel: s.panel === "signatures" ? null : "signatures" }))}
       aria-pressed={open}
-      className={`glass animate-rise flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-transform active:scale-[0.97] ${seal.cls}`}
+      className={`glass animate-fade flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-transform active:scale-[0.97] ${seal.cls}`}
     >
       {seal.text}
       {sigs.length > 1 && <span className="tabular text-ink-3">{sigs.length}</span>}
@@ -58,7 +58,7 @@ function TabButton({ tab, index, afterActive }: { tab: Tab; index: number; after
         if (id) moveTab(id, index);
       }}
       onAuxClick={(e) => e.button === 1 && closeTab(tab.id)}
-      className={`group relative flex h-8 w-[168px] min-w-[88px] shrink items-center rounded-full transition-colors duration-150 ${
+      className={`group relative flex h-8 w-[168px] min-w-[88px] shrink items-center rounded-full transition-colors ${
         active ? "bg-ink/[0.07] text-ink dark:bg-white/[0.12]" : "text-ink-2 hover:bg-ink/[0.04] hover:text-ink"
       }`}
     >

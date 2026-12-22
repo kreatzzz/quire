@@ -41,7 +41,7 @@ function RecentCard({ r, onOpen, onRemove }: { r: Recent; onOpen: () => void; on
             <img
               src={url}
               alt=""
-              className="max-h-[150px] max-w-[116px] rounded-[3px] bg-white shadow-paper transition-transform duration-300 ease-spring group-hover:-translate-y-1 group-active:scale-[0.97]"
+              className="max-h-[150px] max-w-[116px] rounded-[3px] bg-white shadow-paper transition-transform duration-220 group-hover:-translate-y-1 group-active:scale-[0.97]"
             />
           ) : (
             <div className="h-[150px] w-[116px] rounded-[3px] bg-white shadow-paper" />

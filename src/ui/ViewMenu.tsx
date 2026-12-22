@@ -107,7 +107,7 @@ function AppearanceMenu() {
               className="group flex flex-col items-center gap-1.5"
             >
               <span
-                className={`grid h-11 w-full place-items-center rounded-[11px] text-[15px] font-semibold transition-shadow duration-200 ${
+                className={`grid h-11 w-full place-items-center rounded-[11px] text-[15px] font-semibold transition-shadow ${
                   paper === p.id ? "shadow-[0_0_0_2px_var(--accent)]" : "shadow-[0_0_0_0.5px_var(--line-strong)] group-hover:shadow-[0_0_0_1px_var(--line-strong)]"
                 }`}
                 style={{ background: p.bg, color: p.fg }}
@@ -140,7 +140,7 @@ function AppearanceMenu() {
                 aria-label={`${a.id} accent`}
                 aria-pressed={accent === a.id}
                 onClick={() => set({ accent: a.id })}
-                className={`size-[18px] rounded-full transition-transform duration-150 hover:scale-110 ${accent === a.id ? "ring-2 ring-offset-2 ring-offset-material-solid" : ""}`}
+                className={`size-[18px] rounded-full transition-transform hover:scale-110 ${accent === a.id ? "ring-2 ring-offset-2 ring-offset-material-solid" : ""}`}
                 style={{ background: a.color, ["--tw-ring-color" as string]: a.color }}
               />
             ))}

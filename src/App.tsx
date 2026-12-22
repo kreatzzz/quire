@@ -10,7 +10,7 @@ import { openPanel } from "./ui/commands";
 import { chooseTool, cycleFit, Dock, setZoom, TOOLS, zoomStep } from "./ui/Dock";
 import { EmptyState } from "./ui/EmptyState";
 import { PasswordPrompt, Toast } from "./ui/Overlays";
-import { PANEL_WIDTH, Rail, Sidebar } from "./ui/Sidebar";
+import { Rail, Sidebar } from "./ui/Sidebar";
 import { SignaturePad } from "./ui/SignaturePad";
 import { TabSheets } from "./ui/TabSheets";
 import { MarkupHost } from "./markup/Host";
@@ -154,7 +154,6 @@ export function App() {
   const status = useStore((s) => s.status);
   const info = useStore((s) => s.info);
   const error = useStore((s) => s.error);
-  const panel = useStore((s) => s.panel);
   // A new document (not an edit) remounts the viewer so scroll state resets.
   const docKey = useStore((s) => `${s.activeTab}:${s.revision?.length ?? ""}`);
   const tabbed = useStore((s) => s.tabs.length > 1);
@@ -282,11 +281,8 @@ export function App() {
 
       {ready ? (
         <>
-          <div className="absolute inset-y-0 right-0 transition-[left] duration-300 ease-spring" style={{ left: panel && !presenting ? PANEL_WIDTH + 68 : 0 }}>
-            <Viewer key={docKey} info={info} />
-            {/* Inside the viewer's box so it stays centred on the pages, not the window. */}
-            {!presenting && <Dock key={`dock:${docKey}`} />}
-          </div>
+          <Viewer key={docKey} info={info} />
+          {!presenting && <Dock key={`dock:${docKey}`} />}
           {!presenting && (
             <>
               <TopBar onOpen={openPicker} />

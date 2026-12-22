@@ -75,7 +75,7 @@ export default function DefaultAppSheet() {
   const showSteps = isNative || (fileHandling && !mobile);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/20" onPointerDown={close}>
+    <div className="scrim fixed inset-0 z-50 grid place-items-center bg-black/20" onPointerDown={close}>
       <div
         role="dialog"
         aria-label="Make Quire your PDF app"
