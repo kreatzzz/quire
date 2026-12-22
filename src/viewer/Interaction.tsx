@@ -8,6 +8,7 @@ import type { Extras } from "./PageView";
 import { SelectionBar } from "./SelectionBar";
 import { loadSignature, placeSignature, SIGNATURE_WIDTH, signatureStrokes } from "./signature";
 import { addShape, addStamp, addTextBox, moveAnnot } from "../markup/actions";
+import { clearHint, hintIfScan, RecognizeHint } from "../ocr/Offer";
 import { MarkupGhost, MOVABLE } from "../markup/MarkupGhost";
 
 const CURSORS: Record<string, string> = {
@@ -66,6 +67,7 @@ export function Interaction({ index, scale, extras }: { index: number; scale: nu
     const el = ref.current!;
     const start = pt(e);
     e.stopPropagation();
+    clearHint();
 
     if (tool === "note") {
       void addNote(index, start);
@@ -201,6 +203,7 @@ export function Interaction({ index, scale, extras }: { index: number; scale: nu
       // Let the last selection request land before acting on it.
       while (inflight) await new Promise((r) => setTimeout(r, 16));
       const sel = get().textSel;
+      if (!sel?.quads.length) void hintIfScan(index, latest[1]);
       if (tool === "highlight" && sel?.page === index && sel.quads.length) {
         set({ textSel: null });
         await addMarkup(index, "Highlight", sel.quads);
@@ -249,6 +252,7 @@ export function Interaction({ index, scale, extras }: { index: number; scale: nu
           style={{ left: box[0] * scale, top: box[1] * scale, width: (box[2] - box[0]) * scale, height: (box[3] - box[1]) * scale }}
         />
       )}
+      <RecognizeHint index={index} scale={scale} />
       {hasSel && tool === "select" && <SelectionBar index={index} scale={scale} />}
     </div>
   );

@@ -11,13 +11,15 @@ export interface CompareState {
 }
 
 interface UI {
-  ocr: boolean;
+  ocr: false | "page" | "all"; // the Recognize text sheet, and the pages it starts with
+  // Someone tried to select text on a page that is a picture: offer to recognise it there.
+  hint: { tab: number; page: number; y: number } | null;
   reading: boolean;
   compare: Record<number, CompareState>; // by tab id
   spoken: { page: number; boxes: Rect[] } | null; // what read aloud is saying
 }
 
-let ui: UI = { ocr: false, reading: false, compare: {}, spoken: null };
+let ui: UI = { ocr: false, hint: null, reading: false, compare: {}, spoken: null };
 const listeners = new Set<() => void>();
 
 export const getUI = () => ui;

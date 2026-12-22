@@ -118,7 +118,7 @@ check("Acrobat XFDF: highlight with a reply", ac.length === 1 && ac[0].root.kind
 // ---------- OCR text layer ----------
 
 await call("open", file("scanned.pdf"));
-check("scanned page has no text", !(await call<boolean>("pageHasText", 0)));
+check("scanned page has no text", (await call<number[]>("scannedPages", 0, 1)).length === 1);
 // Stub recogniser: the words of the page the scan was made from, as Tesseract-style pixel boxes at 200 dpi.
 await call("open", file("sample.pdf"));
 const truth = await call<Word[]>("pageWords", 0);

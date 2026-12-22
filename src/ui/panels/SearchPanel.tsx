@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { search, stepHit } from "../../actions";
 import { engine } from "../../engine/client";
 import { set, useStore, viewer } from "../../store";
+import { RecognizeOffer } from "../../ocr/Offer";
 import { PanelHeader } from "./PanelHeader";
 
 const PREVIEW_LIMIT = 300;
@@ -27,6 +28,7 @@ export function SearchPanel() {
   const hits = useStore((s) => s.hits);
   const hit = useStore((s) => s.hit);
   const searching = useStore((s) => s.searching);
+  const scans = useStore((s) => s.scans === true);
   const labels = useStore((s) => s.info?.pages);
   const [draft, setDraft] = useState(query);
   const [contexts, setContexts] = useState<string[]>([]);
@@ -96,6 +98,9 @@ export function SearchPanel() {
         </label>
         {searching && <div className="relative mt-2 h-px overflow-hidden bg-line"><div className="absolute inset-y-0 w-1/3 animate-[sweep_1s_linear_infinite] bg-accent" style={{ transform: "translateX(-100%)" }} /></div>}
       </div>
+      {query && scans && !searching ? (
+        <RecognizeOffer>{hits.length ? "Some pages are pictures of text, so matches on them are missing." : "Some pages are pictures of text, which Find can’t see."}</RecognizeOffer>
+      ) : null}
       <ol className="scroll-quiet flex-1 overflow-y-auto px-2 pb-4">
         {hits.slice(0, PREVIEW_LIMIT).map((h, i) => (
           <li key={i}>

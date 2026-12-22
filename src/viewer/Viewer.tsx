@@ -314,6 +314,15 @@ export function Viewer({ info }: { info: DocInfo }) {
     };
   }, [anchorAt]);
 
+  // Contents asks this to mark the entry being read. Same reading line as `measure`.
+  useEffect(() => {
+    viewer.place = () => {
+      const el = ref.current;
+      const page = get().page;
+      return el ? { page, y: (el.scrollTop + el.clientHeight * 0.4 - (geo.tops[page] ?? 0)) / scale } : null;
+    };
+  }, [geo, scale]);
+
   // Leaving a tab saves where the viewer is; showing it again puts it back.
   useEffect(() => {
     viewer.snap = () => {
@@ -321,6 +330,7 @@ export function Viewer({ info }: { info: DocInfo }) {
       return el ? { top: el.scrollTop, left: el.scrollLeft, ...history.current } : null;
     };
     return () => {
+      viewer.place = () => null;
       viewer.snap = () => null;
     };
   }, []);

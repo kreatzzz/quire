@@ -16,8 +16,8 @@
     "typecheck": "tsc -b",
     "preview": "vite preview --host 127.0.0.1",
     "bench": "bun scripts/bench.ts",
-    "fixtures": "cd fixtures && uv run make_fixtures.py && uv run make_markup_fixtures.py",
-    "check": "bun scripts/engine-check.ts fixtures/out/two-signatures.pdf && bun scripts/edit-check.ts fixtures/out/signed.pdf && bun scripts/tabs-check.ts && bun scripts/organize-check.ts && bun scripts/markup-check.ts && bun scripts/sign-check.ts && bun scripts/trust-check.ts",
+    "fixtures": "cd fixtures && uv run make_fixtures.py && uv run make_markup_fixtures.py && uv run make_reading_fixtures.py",
+    "check": "bun scripts/engine-check.ts fixtures/out/two-signatures.pdf && bun scripts/edit-check.ts fixtures/out/signed.pdf && bun scripts/tabs-check.ts && bun scripts/organize-check.ts && bun scripts/markup-check.ts && bun scripts/reading-check.ts && bun scripts/sign-check.ts && bun scripts/trust-check.ts",
     "screenshots": "bun scripts/screenshots.ts"
   },
   "dependencies": {

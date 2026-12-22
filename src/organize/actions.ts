@@ -4,7 +4,7 @@
 import { openFile, search } from "../actions";
 import { engine } from "../engine/client";
 import type { DocInfo, Rect } from "../engine/types";
-import { get, set, toast, viewer } from "../store";
+import { get, set, textChanged, toast, viewer } from "../store";
 import type { Structure } from "./engine";
 import { baseName, cleanName, pickPdfs, saveMany } from "./files";
 import { getOrg, setOrg, targetPages, type OrganizeSheet } from "./state";
@@ -40,6 +40,7 @@ function adopt(s: Structure, opts: { map?: number[]; focus?: number; selection?:
       textSel: null,
       page: Math.min(opts.focus ?? st.page, n - 1),
     }));
+    textChanged();
     // Search results point at old page numbers; look again.
     const q = get().query;
     if (q) void search(q);
@@ -53,6 +54,7 @@ function adopt(s: Structure, opts: { map?: number[]; focus?: number; selection?:
 // Undo and redo call this: the step may have been a page edit.
 export async function refreshAfterHistory() {
   if (!get().info) return;
+  textChanged(); // the step may have been recognised text
   try {
     adopt(await engine.refreshInfo());
   } catch {

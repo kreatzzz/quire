@@ -5,7 +5,7 @@ import { putFavorite, type Favorite } from "./favorites";
 import { refreshAfterHistory } from "./organize/actions";
 import { fileFromHandle, getRecent, patchRecent, putRecent, recentKey, type Recent } from "./recents";
 import { verifyOptions } from "./signing/trustPrefs";
-import { bumpPages, dropSnapshot, get, set, setFor, swapTab, tabState, toast, viewer } from "./store";
+import { bumpPages, dropSnapshot, get, set, setFor, swapTab, tabState, textChanged, toast, viewer } from "./store";
 
 // What each tab knows about its file, beside its store fields.
 interface TabFile {
@@ -41,6 +41,8 @@ function reset(name: string) {
     hits: [],
     hit: 0,
     query: "",
+    scans: null,
+    found: null,
     signatures: null,
     selected: null,
     pageRev: {},
@@ -382,8 +384,14 @@ export async function search(query: string) {
       set((s) => ({ hits: [...s.hits, ...hits] }));
       if (first) viewer.scrollTo(hits[0].page, hits[0].quads[0][1] - 80);
     }
+    // Note whether some pages are only pictures, so the Find panel can say what it missed.
+    if (get().scans === null) {
+      const scans = await engine.scannedPages(from, step);
+      if (token !== searchToken) return;
+      if (scans.length) set({ scans: true });
+    }
   }
-  if (token === searchToken) set({ searching: false });
+  if (token === searchToken) set((s) => ({ searching: false, scans: s.scans ?? false }));
 }
 
 export function stepHit(dir: 1 | -1) {
@@ -499,6 +507,7 @@ export async function deleteAnnot(page: number, index: number) {
 
 export async function applyRedactions() {
   const pages = await engine.applyRedactions();
+  if (pages.length) textChanged();
   await afterEdit(pages);
   toast(pages.length ? `Redacted content removed from ${pages.length} page${pages.length > 1 ? "s" : ""}` : "Nothing marked for redaction");
 }

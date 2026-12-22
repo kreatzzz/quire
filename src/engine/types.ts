@@ -15,7 +15,31 @@ export interface PageInfo {
 export interface OutlineNode {
   title: string;
   page: number;
+  y?: number; // where on the page, when known
   children: OutlineNode[];
+}
+
+// A line of text as contents detection sees it. x and y are measured along and across the
+// page's own reading direction, so skewed and sideways scans look upright.
+export interface TextLine {
+  t: string;
+  x0: number;
+  x1: number;
+  y: number; // baseline
+  size: number;
+  bold: boolean;
+  top: number; // page space, to scroll to
+}
+export interface PageLines {
+  width: number;
+  height: number;
+  lines: TextLine[];
+}
+
+// Contents worked out from the page text when a document has no bookmarks (src/contents/).
+export interface FoundContents {
+  nodes: OutlineNode[];
+  scanned: boolean; // most pages are pictures of text, so there was little to read
 }
 
 export interface DocInfo {

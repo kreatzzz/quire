@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { DocInfo, Point, Quad, RGB, SearchHit, SignatureReport } from "./engine/types";
+import type { DocInfo, FoundContents, Point, Quad, RGB, SearchHit, SignatureReport } from "./engine/types";
 
 export type Tool = "select" | "hand" | "highlight" | "note" | "draw" | "sign" | "redact"
   | "rect" | "ellipse" | "line" | "arrow" | "textbox" | "stamp"; // markup tools: src/markup/
@@ -38,6 +38,10 @@ export interface State {
   hits: SearchHit[];
   hit: number;
   searching: boolean;
+  // Both are read from the page text and dropped by `textChanged`. null: not looked yet.
+  scans: boolean | null; // some pages are pictures of text, which Find can't see
+  found: FoundContents | null;
+  textRev: number;
   signatures: SignatureReport[] | null;
   verifying: boolean;
   history: { canUndo: boolean; canRedo: boolean; dirty: boolean };
@@ -106,6 +110,9 @@ let state: State = {
   hits: [],
   hit: 0,
   searching: false,
+  scans: null,
+  found: null,
+  textRev: 0,
   signatures: null,
   verifying: false,
   history: { canUndo: false, canRedo: false, dirty: false },
@@ -153,6 +160,9 @@ export function bumpPages(pages: number[]) {
   });
 }
 
+// Text came or went (recognition, redaction, undo, page edits): look at it afresh.
+export const textChanged = () => set((s) => ({ scans: null, found: null, textRev: s.textRev + 1 }));
+
 let toastTimer = 0;
 export function toast(text: string, tone?: "ok" | "warn") {
   clearTimeout(toastTimer);
@@ -165,7 +175,7 @@ export function toast(text: string, tone?: "ok" | "warn") {
 // Everything that belongs to one document. App-level prefs and transient UI stay global.
 export const DOC_FIELDS = [
   "status", "error", "fileName", "info", "docRev", "pageRev", "zoom", "fit", "page", "panel", "jump",
-  "query", "hits", "hit", "searching", "signatures", "verifying", "history", "selected", "textSel", "revision", "restore",
+  "query", "hits", "hit", "searching", "scans", "found", "textRev", "signatures", "verifying", "history", "selected", "textSel", "revision", "restore",
 ] as const satisfies readonly (keyof State)[];
 export type DocState = Pick<State, (typeof DOC_FIELDS)[number]>;
 
@@ -185,6 +195,9 @@ export const docDefaults = (): DocState => ({
   hits: [],
   hit: 0,
   searching: false,
+  scans: null,
+  found: null,
+  textRev: 0,
   signatures: null,
   verifying: false,
   history: { canUndo: false, canRedo: false, dirty: false },
@@ -238,6 +251,8 @@ export const viewer = {
   anchorCenter: () => {},
   back: () => {},
   forward: () => {},
+  // The page and height (in points) being read.
+  place: (): { page: number; y: number } | null => null,
   // Where the viewer is, so a tab can be put back exactly.
   snap: (): ViewSnap | null => null,
 };
