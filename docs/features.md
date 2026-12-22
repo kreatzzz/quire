@@ -1,0 +1,52 @@
+# Features in detail
+
+- **Rendering:** MuPDF (WASM) runs in a Web Worker. Pages are virtualized. Deep zoom renders a sharp tile for the visible area instead of one huge bitmap.
+- **Signature validation:** checks CMS/PKCS#7 signatures with PKI.js and WebCrypto:
+  - byte-range integrity and signer-certificate checks
+  - whether the certificate was valid at signing time
+  - RFC 3161 timestamps
+  - DocMDP certification level
+  - whether the document changed after signing, with a **View signed version** action that opens the exact bytes the signer saw
+  - per-device trusted certificates
+  - trust from **government trust lists** (EU, Switzerland, India, US federal; on by default, built into `public/trust/` by `bun scripts/build-trust.ts`, loaded only when verifying), with key usage and extended key usage checks; each signature says where its trust comes from
+  - **revocation** from OCSP responses and CRLs embedded in the document (DSS or the signature), with optional online OCSP/CRL checks in Trust settings
+  - RFC 3161 signature timestamps give the validation time; document timestamps (ETSI.RFC3161) are recognised
+- **Digital signatures:** sign with a digital ID (PAdES, ETSI.CAdES.detached, signing-certificate-v2) in an empty signature field or a box you drag. The appearance shows your name, date, reason and location, and can include your drawn signature. Optional certification (DocMDP) and a timestamp server (PAdES B-T). Each signature is an incremental update, so earlier signatures stay valid.
+- **Digital IDs:** import a .p12/.pfx (including legacy 3DES/RC2 files) or create a self-signed RSA-2048 or ECDSA P-256 ID. The private key is non-extractable and stays in this browser (IndexedDB); a .p12 backup can be saved when the ID is created. Trust settings manage the certificates you trust (.cer, .crt, .pem, .p7b).
+- **Forms:** text fields, checkboxes, radio buttons and choice fields.
+- **Comments:** highlight, underline, strike-out, sticky notes and freehand ink, with undo and redo.
+- **Fill & sign:** draw your signature once, then place it anywhere or in an empty signature field.
+- **Redaction:** mark text or areas, then apply. Applying removes the content underneath; it doesn't just cover it.
+- **Saving:** saves are incremental, so existing signatures stay valid. Flattened export and print are also available.
+- **Reading (from Sumatra):** single page, two pages, or book view (cover alone); continuous or one-page-at-a-time scrolling; presentation mode; full screen; back/forward history; Sumatra's keyboard shortcuts.
+- **Recent files:** a home screen with thumbnails; each file reopens where you left off.
+- **Tabs (from Sumatra):** several documents at once, each with its own page, zoom, panel, search, selection, undo history and signatures. Switching is instant and lands on the exact scroll position. Closing an edited tab asks to save. In Chromium, last session's tabs can be reopened from the home screen.
+- **Favorites (from Sumatra):** name a page with ⌘/Ctrl D; the Favorites panel and the home screen list them by document and reopen the file at that page.
+- **Themes:** Auto, Light or Dark appearance, six accent colours, and page themes (Original, Paper, Calm, Night).
+- **Navigation:** search with result previews, an outline, thumbnails, document info and permissions, and a command palette (⌘K).
+- **Organize pages:** in the Pages panel, select thumbnails (click, Shift-click, ⌘/Ctrl-click, ⌘/Ctrl A) and drag them to reorder. Right-click for rotate, duplicate, delete, extract to a new tab, crop, and insert a blank page or another PDF's pages. Every change is one undo step. The first page change to a signed document says how many signatures it will invalidate.
+- **Combine, split, reduce:** combine several PDFs into one (in a new tab); split by every N pages, page ranges or top-level bookmarks into a chosen folder (or downloads); save a reduced copy with before and after sizes. All in the palette and the Pages panel's ⋯ menu.
+- **Markup (one Dock button):** rectangle, ellipse, line, arrow and text box, with colour, line width or text size. Drag to draw; with Select, drag a shape to move it or use its corner handle to resize. All are standard PDF annotations and every change can be undone.
+- **Stamps:** Approved, Not Approved, Draft, Final, Confidential, For Comment, and "Reviewed <date> by <name>". A click places one. Their appearance streams are drawn by Quire, so they look the same in other readers.
+- **Comment threads:** replies (/IRT) with author and date, and review status (Accepted, Rejected, Completed) stored as /State replies the way Acrobat does. The Comments panel groups threads and filters them by type and author. Your name is set at the foot of the panel.
+- **XFDF:** export and import comments in Acrobat's XFDF format, including replies, status, stamps and arrow ends. Importing the same file twice adds nothing.
+- **Recognize text (OCR):** makes scanned pages searchable and selectable with tesseract.js, for the current page or all pages, in English, German, French, Spanish, Italian or Portuguese. Text goes in as an invisible layer, which you can undo or save. Pages that already have text are skipped.
+- **Compare with…:** pick an earlier version. The Compare panel lists changed pages with a word-level diff, added words are highlighted on the page, and you can step through the changes. The document itself is not modified.
+- **Read aloud:** reads the page or the selection with the system's voices. Each word is highlighted as it is spoken, and reading continues to the next page. Play/pause, voice and speed sit in a small floating control.
+
+## Known limits
+
+- Signatures are verified against certificates you trust on this device and the bundled government trust lists: the EU Trusted List (27 EU and 3 EEA countries), the Swiss trusted list, and the roots of India's CCA and the US Federal PKI (pinned by fingerprint in `scripts/build-trust.ts`). Adobe's AATL is not included: Adobe distributes it only to Acrobat and Reader, and no licence allows redistributing it. A signature from another CA shows "Identity not verified" until you trust its root.
+- The EU list is stored as key hashes, so the anchor certificate must be in the signature or the DSS (or fetched through AIA when online checks are on). The list's own XML signatures are not verified when it is built. Only a synthetic EU entry has been tested, not a real qualified signature.
+- Online revocation and timestamp servers usually block browser requests (CORS); then Quire says "Couldn't check online". The desktop app is not blocked.
+- Smart cards and USB tokens are not supported (the `Signer` interface leaves room for them). A digital ID's backup can only be saved when it is created. PBMAC1-protected .p12 files skip the MAC check.
+- The signature appearance uses Helvetica (WinAnsi), so non-Latin characters show as "?". New signature boxes on rotated pages are not rotated.
+- Page rotation, reordering and other page edits change what signers signed, so they invalidate existing signatures. Combining keeps pages but not bookmarks; extracted and split files keep only their pages.
+- Up to 16 tabs. Background tabs keep only their MuPDF document and bytes (no page caches or bitmaps), so memory grows with file size, not with pages read.
+- Browsers keep Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+Shift+T for their own tabs (installed web apps may too), so in a browser use ⌘/Ctrl O, the palette or the tab strip. The desktop app receives them all.
+- Recent files reopen without a prompt only in Chromium browsers, which can keep file handles. Elsewhere, clicking a recent file asks you to pick it again.
+- OCR downloads its engine (about 1.2 MB) and the language data (0.7–3 MB) from jsDelivr the first time; both are cached, and then it works offline. Recognition is accurate for clean scans only and runs at about 300 dpi, one page at a time. (tesseract.js 7 can't load in-memory language data, so Quire places it in tesseract's own IndexedDB cache.)
+- Compare looks at text only, word by word: it doesn't see images, layout or formatting. When two files differ in more than about 1,500 words, it compares page by page instead.
+- Read aloud uses the voices your system offers; some browsers report no word positions, and then whole sentences are highlighted.
+- Shapes on rotated pages are drawn unrotated. Replies have empty appearance streams, as in Acrobat, so other viewers show them only in their comment lists.
+- MuPDF's WASM build is about 3.6 MB with brotli compression and loads once. The UI bundle is about 100 KB gzipped.

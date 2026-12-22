@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest something Quire should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task rather than the button. Quire stays small, so the reason matters.
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: How might it work?
+      description: Another app that does this well is a useful reference.

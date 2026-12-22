@@ -1,0 +1,17 @@
+# Privacy
+
+Quire has no accounts, analytics or telemetry. Your PDFs are opened, edited and saved on your device and are never uploaded.
+
+## Kept on your device
+
+Recent files and their thumbnails, favorites, reading positions, settings, your drawn signature, digital IDs and certificates you trust. In a browser, clearing the site's data removes all of it.
+
+## Network requests
+
+| When | Where | What is sent |
+| --- | --- | --- |
+| Checking a signature with **Check revocation online** on | The certificate authority named in the certificate | The certificate's identifier. This tells the authority that someone is checking it |
+| Signing with a timestamp server you entered | That server | A hash of the signature, not the document |
+| First use of text recognition | jsDelivr (a public CDN) | A plain download request for the engine and language data |
+
+Read aloud uses your system's voices. Some browsers offer voices that process text online; choose a local voice if that matters to you.
