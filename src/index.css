@@ -32,7 +32,7 @@
   --surface: #2c2c2e;
   --surface-2: rgb(120 120 128 / 0.2);
   --surface-3: rgb(120 120 128 / 0.32);
-  --material: rgb(40 40 43 / 0.72);
+  --material: rgb(40 40 43 / 0.88);
   --material-solid: #232325;
   --line: rgb(255 255 255 / 0.08);
   --line-strong: rgb(255 255 255 / 0.15);
@@ -130,7 +130,6 @@ body {
 @utility glass {
   background: var(--material);
   backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
   box-shadow: var(--rim), var(--float-shadow);
 }
 
