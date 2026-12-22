@@ -25,7 +25,8 @@ fn queue(app: &AppHandle, paths: Vec<PathBuf>) {
     // Let the frontend read exactly these files, and nothing else on disk.
     let scope = app.fs_scope();
     {
-        let mut pending = app.state::<Pending>().0.lock().unwrap();
+        let state = app.state::<Pending>();
+        let mut pending = state.0.lock().unwrap();
         for p in paths {
             let _ = scope.allow_file(&p);
             pending.push(p.to_string_lossy().into_owned());
