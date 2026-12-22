@@ -114,7 +114,7 @@ export function TopBar({ onOpen }: { onOpen: () => void }) {
             <span className="min-w-0 truncate text-[13px] font-medium text-ink" title={name}>
               {name.replace(/\.pdf$/i, "")}
             </span>
-            <span className="tabular shrink-0 text-[12px] text-ink-3">{pages} pages</span>
+            <span className="tabular shrink-0 text-[12px] text-ink-3">{pages} {pages === 1 ? "page" : "pages"}</span>
           </div>
           {history.dirty && <span className="shrink-0 text-[12px] text-ink-3">· Edited</span>}
         </div>

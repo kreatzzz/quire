@@ -1,11 +1,13 @@
 // OCR for scanned pages. This module and tesseract.js load only when someone
-// runs "Recognize text…". The engine (~1 MB) and language data (1–3 MB each)
+// runs "Recognize text…". The engine (~1 MB) and language data (0.6–4 MB each)
 // come from jsDelivr the first time. The engine is kept in Cache Storage; language
 // data goes where tesseract.js itself looks for it (IndexedDB, below).
-import { createWorker, type Worker } from "tesseract.js";
+import { createWorker, type ImageLike, type Worker, type WorkerParams } from "tesseract.js";
 import { engine } from "../engine/client";
-import { bumpPages, get, set } from "../store";
-import { toPageWords } from "./words";
+import { search } from "../actions";
+import { bumpPages, get, set, textChanged } from "../store";
+import { PARAMS, readPage, type ReadOptions } from "./page";
+import type { Turn } from "./words";
 
 const CORE = "https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/tesseract-core-simd-lstm.wasm.js";
 const WORKER = "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js";
@@ -15,11 +17,33 @@ const CACHE = "quire-ocr-v1";
 // Download sizes as served (compressed), for the sheet's "downloads … once" line.
 export const LANGS: { code: string; name: string; mb: number }[] = [
   { code: "eng", name: "English", mb: 3 },
-  { code: "deu", name: "German", mb: 1.4 },
+  { code: "ara", name: "Arabic", mb: 1.7 },
+  { code: "chi_sim", name: "Chinese (Simplified)", mb: 1.7 },
+  { code: "chi_tra", name: "Chinese (Traditional)", mb: 1.7 },
+  { code: "ces", name: "Czech", mb: 2.2 },
+  { code: "dan", name: "Danish", mb: 1.8 },
+  { code: "nld", name: "Dutch", mb: 3 },
+  { code: "fin", name: "Finnish", mb: 3.8 },
   { code: "fra", name: "French", mb: 0.7 },
-  { code: "spa", name: "Spanish", mb: 2.1 },
+  { code: "deu", name: "German", mb: 1.3 },
+  { code: "ell", name: "Greek", mb: 1.3 },
+  { code: "heb", name: "Hebrew", mb: 0.6 },
+  { code: "hin", name: "Hindi", mb: 1.4 },
+  { code: "hun", name: "Hungarian", mb: 2.9 },
+  { code: "ind", name: "Indonesian", mb: 1.2 },
   { code: "ita", name: "Italian", mb: 1.7 },
+  { code: "jpn", name: "Japanese", mb: 2 },
+  { code: "kor", name: "Korean", mb: 1.6 },
+  { code: "nor", name: "Norwegian", mb: 2.5 },
+  { code: "pol", name: "Polish", mb: 2.6 },
   { code: "por", name: "Portuguese", mb: 1.4 },
+  { code: "ron", name: "Romanian", mb: 1.7 },
+  { code: "rus", name: "Russian", mb: 2.7 },
+  { code: "spa", name: "Spanish", mb: 2.1 },
+  { code: "swe", name: "Swedish", mb: 2.5 },
+  { code: "tur", name: "Turkish", mb: 2.1 },
+  { code: "ukr", name: "Ukrainian", mb: 2.1 },
+  { code: "vie", name: "Vietnamese", mb: 1.4 },
 ];
 export const ENGINE_MB = 1.2;
 
@@ -47,14 +71,14 @@ function idb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest
     };
   });
 }
-const hasLang = (code: string) => idb("readonly", (s) => s.count(LANG_KEY(code))).then((n) => n > 0, () => false);
+const storedKeys = () => idb("readonly", (s) => s.getAllKeys()).then((k) => new Set(k), () => new Set<IDBValidKey>());
 
 // Which pieces are already on this device, so the sheet can say what it will download.
 export async function cachedLangs(): Promise<{ engine: boolean; langs: Set<string> }> {
   const c = await cache();
   const engine = !!(await c?.match(CORE));
-  const have = await Promise.all(LANGS.map((l) => hasLang(l.code)));
-  return { engine, langs: new Set(LANGS.filter((_, k) => have[k]).map((l) => l.code)) };
+  const have = await storedKeys();
+  return { engine, langs: new Set(LANGS.filter((l) => have.has(LANG_KEY(l.code))).map((l) => l.code)) };
 }
 
 async function download(url: string, onProgress: (done: number, total: number) => void, signal: AbortSignal): Promise<Blob> {
@@ -104,7 +128,7 @@ export async function recognize({ pages, lang, signal, onStatus }: OcrRun): Prom
   onStatus("Downloading the text recognition engine…");
   const core = await fetchCached(CORE, (d, t) => onStatus(`Downloading the text recognition engine…${pct(d, t)}`), signal);
   const script = await fetchCached(WORKER, () => {}, signal);
-  if (!(await hasLang(lang))) {
+  if (!(await storedKeys()).has(LANG_KEY(lang))) {
     const gz = await download(langUrl(lang), (d, t) => onStatus(`Downloading ${name} language data…${pct(d, t)}`), signal);
     // Stored gzipped; tesseract.js unzips what it reads.
     const bytes = new Uint8Array(await gz.arrayBuffer());
@@ -126,29 +150,25 @@ export async function recognize({ pages, lang, signal, onStatus }: OcrRun): Prom
       cacheMethod: "readOnly",
       workerBlobURL: true,
     });
+    await worker.setParameters(PARAMS as Partial<WorkerParams>);
+    const recognizeImage = (image: Uint8Array, options: ReadOptions) =>
+      worker!.recognize(image as unknown as ImageLike, options, { blocks: true });
+    let turn: Turn = 0;
     for (const [k, i] of pages.entries()) {
       signal.throwIfAborted();
       if (get().activeTab !== tab) throw new Error("Stopped because another document is showing");
       onStatus(pages.length > 1 ? `Reading page ${k + 1} of ${pages.length}…` : "Reading the page…");
-      if (await engine.pageHasText(i)) {
+      if (!(await engine.scannedPages(i, 1)).length) {
         result.skipped++;
         continue;
       }
       const size = get().info!.pages[i];
-      // About 300 dpi, capped so huge pages stay within memory.
-      const scale = Math.min(300 / 72, Math.sqrt(24e6 / (size.width * size.height)));
-      const bmp = await engine.render(i, scale, null);
-      const canvas = document.createElement("canvas");
-      canvas.width = bmp.width;
-      canvas.height = bmp.height;
-      canvas.getContext("2d")!.drawImage(bmp, 0, 0);
-      bmp.close();
-      const r = await worker.recognize(canvas, {}, { blocks: true });
+      const read = await readPage(recognizeImage, (scale, t) => engine.ocrImage(i, scale, t), size, turn);
       signal.throwIfAborted();
       if (get().activeTab !== tab) throw new Error("Stopped because another document is showing");
-      const lines = (r.data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
-      const n = await engine.addTextLayer(i, toPageWords(lines, scale));
+      const n = await engine.addTextLayer(i, read.words, read.matrix);
       if (n) {
+        turn = read.turn;
         result.pages++;
         result.words += n;
         bumpPages([i]);
@@ -159,6 +179,11 @@ export async function recognize({ pages, lang, signal, onStatus }: OcrRun): Prom
   } finally {
     signal.removeEventListener("abort", stop);
     stop();
+    // Also after a stop: the pages read so far keep their text. Contents and Find look again.
+    if (result.pages && get().activeTab === tab) {
+      textChanged();
+      if (get().query) void search(get().query);
+    }
     urls.forEach((u) => URL.revokeObjectURL(u));
   }
 }

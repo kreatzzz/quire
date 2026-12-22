@@ -16,9 +16,12 @@ src/engine/{pki,trust,revocation,sign,ids}.ts  certificate paths, trust lists, O
 src/signing/              digital-signing sheets, ID store, trust settings (lazy)
 src/organize/             page organizer: worker ops (engine.ts), actions, Pages panel menu, lazy sheets
 src/markup/               shapes, stamps, comment threads, XFDF, Markup menu (worker side: src/engine/markup.ts)
+src/contents/             contents from printed contents pages and headings, for files without bookmarks (lazy)
 src/ocr/ src/compare/ src/speech/  OCR, document compare, read aloud (all lazy)
+fixtures/make_reading_fixtures.py  damaged scans and documents with known text and contents
 fixtures/make_fixtures.py builds sample, signed, modified and tampered PDFs (uv run)
 scripts/*-check.ts        headless engine checks (bun scripts/engine-check.ts <pdf>)
+                          OCR=real bun scripts/reading-check.ts <name> also runs the real recognition
 ```
 
 ## Web app

@@ -52,7 +52,7 @@ function RecentCard({ r, onOpen, onRemove }: { r: Recent; onOpen: () => void; on
             {r.name.replace(/\.pdf$/i, "")}
           </p>
           <p className="tabular truncate text-[11.5px] text-ink-3">
-            {r.page > 0 ? `Page ${r.page + 1} of ${r.pageCount}` : `${r.pageCount} pages`} · {ago(r.openedAt)}
+            {r.page > 0 ? `Page ${r.page + 1} of ${r.pageCount}` : `${r.pageCount} ${r.pageCount === 1 ? "page" : "pages"}`} · {ago(r.openedAt)}
           </p>
         </div>
       </button>

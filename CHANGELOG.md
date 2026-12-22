@@ -7,6 +7,11 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 - Page layout has its own toolbar button (two sheets side by side). Themes and colours moved to the "Aa" button beside it.
 - Small headings in panels are sentence case instead of capitals.
 - Smoother, consistent motion: opening the side panel glides the pages instead of re-laying them out on every frame, menus and sheets fade out instead of vanishing, and everything shares one curve and three speeds. Reduced motion now keeps gentle fades.
+- Text recognition reads columns in order, straightens crooked scans, turns sideways and upside-down pages, copes with shadows and uneven light, and keeps page numbers on dotted contents pages. Scans with a typed header or stamp are no longer skipped.
+- Text recognition in 22 more languages, including Russian, Hindi, Arabic, Hebrew, Chinese, Japanese and Korean, and copied text keeps every script.
+- Find, Contents and text selection offer text recognition when a page is a picture of text.
+- Contents for documents without bookmarks, from their printed contents page or their headings.
+- Bookmarks open at their place on the page, and the highlighted entry follows your reading position.
 
 ## [0.1.0]
 

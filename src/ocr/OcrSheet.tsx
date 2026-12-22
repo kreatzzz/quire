@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { get, toast, useStore } from "../store";
 import { Segmented } from "../ui/IconButton";
-import { setUI } from "../markup/ui";
+import { getUI, setUI } from "../markup/ui";
 import { cachedLangs, ENGINE_MB, LANGS, recognize } from "./ocr";
 
 const button = "h-8 rounded-full px-4 text-[13px] font-medium transition-transform active:scale-[0.97] disabled:opacity-40";
@@ -10,7 +10,7 @@ const LANG_KEY = "quire:ocr-lang";
 export default function OcrSheet() {
   const page = useStore((s) => s.page);
   const count = useStore((s) => s.info?.pageCount ?? 1);
-  const [scope, setScope] = useState<"page" | "all">("page");
+  const [scope, setScope] = useState(() => getUI().ocr || "page");
   const [lang, setLang] = useState(() => localStorage.getItem(LANG_KEY) ?? "eng");
   const [have, setHave] = useState<{ engine: boolean; langs: Set<string> } | null>(null);
   const [status, setStatus] = useState<string | null>(null);

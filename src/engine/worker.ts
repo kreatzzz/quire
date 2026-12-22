@@ -134,11 +134,15 @@ const quadFromPage = (i: number, q: Quad): Quad => {
 };
 
 function readOutline(items: ReturnType<mupdf.Document["loadOutline"]>): OutlineNode[] {
-  return (items ?? []).map((it) => ({
-    title: it.title ?? "Untitled",
-    page: it.page ?? (it.uri ? safe(() => doc!.resolveLink(it.uri!), -1) : -1),
-    children: readOutline(it.down ?? null),
-  }));
+  return (items ?? []).map((it) => {
+    const dest = it.uri ? safe(() => doc!.resolveLinkDestination(it.uri!), null) : null;
+    return {
+      title: it.title ?? "Untitled",
+      page: dest?.page ?? it.page ?? -1,
+      y: dest && dest.y > 0 ? dest.y : undefined, // NaN when the bookmark names only a page
+      children: readOutline(it.down ?? null),
+    };
+  });
 }
 
 function safe<T>(fn: () => T, fallback: T): T {
@@ -407,6 +411,7 @@ const markup = markupApi({
   pdf: () => pdf,
   pageCount: () => pageCount,
   pdfPage,
+  stext,
   edit,
   invalidate,
   fromPage,
