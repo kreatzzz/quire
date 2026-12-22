@@ -4,7 +4,7 @@ import { closeRevision, closeTab, moveTab, print, redo, save, switchTab, undo } 
 import { set, useStore, type Tab } from "../store";
 import { IconButton, MOD } from "./IconButton";
 import { worst, type Verdict } from "./sigStatus";
-import { ViewMenuButton } from "./ViewMenu";
+import { ViewMenuButtons } from "./ViewMenu";
 
 const SEAL: Record<Verdict, { text: string; cls: string }> = {
   valid: { text: "Signed", cls: "text-ok" },
@@ -141,7 +141,7 @@ export function TopBar({ onOpen }: { onOpen: () => void }) {
           <IconButton icon={Redo2} label="Redo" shortcut={`${MOD}⇧Z`} size="sm" className="rounded-full" disabled={!history.canRedo} onClick={() => void redo()} />
         </div>
         <div className="glass flex h-10 items-center gap-0.5 rounded-full px-1">
-          <ViewMenuButton />
+          <ViewMenuButtons />
           <IconButton icon={Printer} label="Print" shortcut={`${MOD}P`} size="sm" className="rounded-full" onClick={() => void print()} />
           <IconButton icon={Download} label="Save a copy" shortcut={`${MOD}S`} size="sm" className="rounded-full" onClick={() => void save()} />
           <IconButton icon={Command} label="Commands" shortcut={`${MOD}K`} size="sm" className="rounded-full" onClick={() => set({ palette: true })} />

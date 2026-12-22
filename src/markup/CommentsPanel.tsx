@@ -121,7 +121,7 @@ export default function CommentsPanel() {
         {list && all.length > 0 && shown.length === 0 && <p className="px-2 py-6 text-center text-[12.5px] text-ink-3">Nothing matches these filters.</p>}
         {pages.map((p) => (
           <section key={p} className="pb-1">
-            <h3 className="tabular px-2 pt-2 pb-1 text-[11px] font-medium tracking-wide text-ink-3 uppercase">Page {labels?.[p]?.label ?? p + 1}</h3>
+            <h3 className="tabular px-2 pt-2 pb-1 text-[12px] font-medium text-ink-2">Page {labels?.[p]?.label ?? p + 1}</h3>
             {shown
               .filter((t) => t.root.page === p)
               .map((t) => (

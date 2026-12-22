@@ -106,7 +106,7 @@ export function AnnotPopover({ annot, scale }: { annot: AnnotInfo; scale: number
           }}
         >
           <div className="flex items-center justify-between px-1 pb-1.5">
-            <span className="text-[11px] font-medium tracking-wide text-ink-3 uppercase">{KIND_NAMES[annot.kind] ?? annot.kind}</span>
+            <span className="text-[12px] font-medium text-ink-2">{KIND_NAMES[annot.kind] ?? annot.kind}</span>
             <div className="flex items-center gap-1">
               {canColor &&
                 colors.map((c) => (

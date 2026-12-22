@@ -4,6 +4,9 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+- Page layout has its own toolbar button (two sheets side by side). Themes and colours moved to the "Aa" button beside it.
+- Small headings in panels are sentence case instead of capitals.
+
 ## [0.1.0]
 
 The first release.

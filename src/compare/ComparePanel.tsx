@@ -45,7 +45,7 @@ export default function ComparePanel() {
           const first = i === 0 || result.changes[i - 1].page !== ch.page;
           return (
             <div key={i}>
-              {first ? <h3 className="tabular px-2 pt-2 pb-1 text-[11px] font-medium tracking-wide text-ink-3 uppercase">Page {labels?.[ch.page]?.label ?? ch.page + 1}</h3> : null}
+              {first ? <h3 className="tabular px-2 pt-2 pb-1 text-[12px] font-medium text-ink-2">Page {labels?.[ch.page]?.label ?? ch.page + 1}</h3> : null}
               <button
                 onClick={() => goToChange(i)}
                 aria-current={i === current}

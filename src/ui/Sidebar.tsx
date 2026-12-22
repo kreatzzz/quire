@@ -1,4 +1,4 @@
-import { Bookmark, BookOpenText, Files, Info, MessageSquareText, Search, ShieldCheck } from "lucide-react";
+import { Bookmark, Files, Info, MessageSquareText, Search, ShieldCheck, TableOfContents } from "lucide-react";
 import { useRef } from "react";
 import { set, useStore, type Panel } from "../store";
 import { IconButton, MOD } from "./IconButton";
@@ -15,7 +15,7 @@ export const PANEL_WIDTH = 312;
 
 const ITEMS: { id: Panel; label: string; icon: typeof Files; shortcut?: string }[] = [
   { id: "pages", label: "Pages", icon: Files },
-  { id: "outline", label: "Contents", icon: BookOpenText },
+  { id: "outline", label: "Contents", icon: TableOfContents },
   { id: "search", label: "Find", icon: Search, shortcut: `${MOD}F` },
   { id: "annotations", label: "Comments & marks", icon: MessageSquareText },
   { id: "signatures", label: "Signatures", icon: ShieldCheck },

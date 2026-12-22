@@ -134,7 +134,7 @@ SF Pro on Apple devices and Segoe UI on Windows; everywhere else a bundled Inter
 
 Four floating pieces sit over a full-bleed canvas:
 
-1. **Top bar.** Capsules. On the left: open, then document title and page count. On the right: signature status, undo/redo, then view, print, save and commands.
+1. **Top bar.** Capsules. On the left: open, then document title and page count. On the right: signature status, undo/redo, then layout, appearance, print, save and commands.
 2. **Rail.** A vertical capsule of seven panel toggles, centred on the left edge.
 3. **Panel.** 312px wide, translucent, 22px radius. The viewer slides right to make room, so the panel never covers a page.
 4. **Dock.** A capsule at bottom centre with tools, swatches when relevant, page field and zoom. It centres on the page area, not the window.
@@ -161,7 +161,8 @@ Plain verbs, short sentences, sentence case. Signature states say what happened 
 
 - **Signature seal.** A text-only capsule in the top bar, coloured by the worst verdict: "Signed", "Signature needs review" or "Invalid signature". No icon, no badge on the rail.
 - **Signatures panel.** Built like iOS Settings, text only. The verdict leads as a medium-weight headline (amber or red when there is a problem) with a one-line summary. Each signature gets an inset group: the signer row (name, date, a quiet locate button), then label/value rows (Contents, Identity, Certificate, Time) where the value is grey when fine, amber (`warn-text`) when it needs review and red when it fails, with any explanation underneath. Reason and location follow as label/value rows. Actions are plain accent text with chevrons, and details expand in place.
-- **View menu.** Opened from the "Aa" button. It holds a layout segmented control (Single, Two, Book), a continuous-scroll switch, page-theme swatches, appearance (Auto, Light, Dark), accent dots, and Present / Full screen buttons.
+- **Layout menu.** Its button is always two sheets side by side. The open-book icon appears only on the Book row, so nothing else in the app should look like a book. The menu lists Single page, Two pages and Book with their shortcuts and a trailing checkmark, then a continuous-scroll switch and Present / Full screen buttons.
+- **Appearance menu.** Opened from the "Aa" button: page-theme swatches, appearance (Auto, Light, Dark) and accent dots.
 - **Home.** Title, tagline, a primary "Open PDF…" capsule, and a grid of recent documents with thumbnails and reading position.
 - **Tab strip.** Appears only with two or more documents, inside the top bar's left capsule after the open button, in place of the title and page count (one document looks exactly as before). Tabs are compact capsules that shrink together to 96px, then scroll. The active tab is a raised white thumb, like a segmented control; others are secondary ink with a hover fill. Edited tabs add a tertiary "Edited" after the name. The close button appears on hover; middle-click closes; tabs drag to reorder.
 - **Sheets.** Small glass cards that drop just below the top bar over a faint scrim: "Save changes…?" (Don't Save on the left, Cancel, Save…) and "Add to Favorites" (a name field whose placeholder is the page label).

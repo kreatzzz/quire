@@ -110,7 +110,7 @@ function onKey(e: KeyboardEvent, openPicker: () => void) {
   if (!ready || e.altKey) return;
 
   if (k === "escape") {
-    if (s.palette || s.signaturePad || s.viewMenu) return set({ palette: false, signaturePad: false, viewMenu: false });
+    if (s.palette || s.signaturePad || s.viewMenu) return set({ palette: false, signaturePad: false, viewMenu: null });
     if (s.selected || s.textSel) return set({ selected: null, textSel: null });
     if (s.tool !== "select") return chooseTool("select");
     if (s.panel) return set({ panel: null });

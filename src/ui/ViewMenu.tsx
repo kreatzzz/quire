@@ -1,14 +1,22 @@
-import { BookOpen, Columns2, Maximize, Play, RectangleVertical, Type } from "lucide-react";
+import { ALargeSmall, BookOpen, Check, createLucideIcon, Maximize, Play } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { present, toggleFullscreen } from "../actions";
-import { set, useStore, type Accent, type Layout, type Paper, type State } from "../store";
-import { IconButton, Segmented, Switch } from "./IconButton";
+import { set, useStore, type Accent, type Layout, type Paper, type State, type ViewMenu } from "../store";
+import { IconButton, MOD, Segmented, Switch } from "./IconButton";
 
-const LAYOUTS: { id: Layout; label: string; icon: typeof BookOpen }[] = [
-  { id: "single", label: "Single", icon: RectangleVertical },
-  { id: "facing", label: "Two", icon: Columns2 },
-  { id: "book", label: "Book", icon: BookOpen },
+// Sheets of paper, drawn alike so the pair clearly means "two of these".
+const OnePage = createLucideIcon("one-page", [["rect", { x: "6.5", y: "4", width: "11", height: "16", rx: "2", key: "a" }]]);
+const TwoPages = createLucideIcon("two-pages", [
+  ["rect", { x: "1.5", y: "5", width: "9", height: "14", rx: "1.75", key: "a" }],
+  ["rect", { x: "13.5", y: "5", width: "9", height: "14", rx: "1.75", key: "b" }],
+]);
+
+const LAYOUTS: { id: Layout; label: string; key: string; icon: LucideIcon }[] = [
+  { id: "single", label: "Single page", key: "6", icon: OnePage },
+  { id: "facing", label: "Two pages", key: "7", icon: TwoPages },
+  { id: "book", label: "Book", key: "8", icon: BookOpen },
 ];
 
 // Page themes, Books-style: the swatch is the paper, the "Aa" is the ink.
@@ -37,28 +45,58 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-// Portalled: a blurred surface can't nest inside another blurred surface.
-function ViewMenu({ ref }: { ref: React.Ref<HTMLDivElement> }) {
+// Which page arrangement, and the two ways to fill the screen with it.
+function LayoutMenu() {
   const layout = useStore((s) => s.layout);
   const continuous = useStore((s) => s.continuous);
+  return (
+    <>
+      <div role="radiogroup" aria-label="Page layout" className="p-1.5">
+        {LAYOUTS.map((l) => (
+          <button
+            key={l.id}
+            role="radio"
+            aria-checked={layout === l.id}
+            onClick={() => set({ layout: l.id })}
+            className="flex h-9 w-full items-center gap-2.5 rounded-[14px] px-2.5 text-left text-[13px] text-ink transition-colors hover:bg-surface-2"
+          >
+            <l.icon size={16} strokeWidth={1.6} className={layout === l.id ? "text-accent" : "text-ink-2"} />
+            <span className="flex-1">{l.label}</span>
+            {layout === l.id ? <Check size={15} strokeWidth={2} className="text-accent" /> : <span className="text-[11.5px] text-ink-3">{`${MOD}${l.key}`}</span>}
+          </button>
+        ))}
+      </div>
+      <label className="flex items-center justify-between px-4 py-3 text-[13px] text-ink">
+        Continuous scroll
+        <Switch label="Continuous scroll" checked={continuous} onChange={(v) => set({ continuous: v })} />
+      </label>
+      <div className="grid grid-cols-2 gap-2 p-3">
+        <button
+          onClick={present}
+          className="flex h-9 items-center justify-center gap-1.5 rounded-[10px] bg-accent text-[13px] font-medium text-accent-ink transition-transform active:scale-[0.97]"
+        >
+          <Play size={14} fill="currentColor" /> Present
+        </button>
+        <button
+          onClick={() => {
+            set({ viewMenu: null });
+            toggleFullscreen();
+          }}
+          className="flex h-9 items-center justify-center gap-1.5 rounded-[10px] bg-surface-2 text-[13px] font-medium text-ink transition-transform hover:bg-surface-3 active:scale-[0.97]"
+        >
+          <Maximize size={14} /> Full screen
+        </button>
+      </div>
+    </>
+  );
+}
+
+function AppearanceMenu() {
   const paper = useStore((s) => s.paper);
   const theme = useStore((s) => s.theme);
   const accent = useStore((s) => s.accent);
   return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-label="View options"
-      className="glass animate-rise fixed top-[60px] right-3 z-50 w-[296px] origin-top-right divide-y divide-line overflow-hidden rounded-[20px]"
-    >
-      <Section title="Layout">
-        <Segmented label="Page layout" value={layout} options={LAYOUTS} onChange={(v) => set({ layout: v })} />
-        <label className="mt-3 flex items-center justify-between text-[13px] text-ink">
-          Continuous scroll
-          <Switch label="Continuous scroll" checked={continuous} onChange={(v) => set({ continuous: v })} />
-        </label>
-      </Section>
-
+    <>
       <Section title="Page">
         <div className="grid grid-cols-4 gap-2">
           {PAPERS.map((p) => (
@@ -109,39 +147,22 @@ function ViewMenu({ ref }: { ref: React.Ref<HTMLDivElement> }) {
           </div>
         </div>
       </Section>
-
-      <div className="grid grid-cols-2 gap-2 p-3">
-        <button
-          onClick={present}
-          className="flex h-9 items-center justify-center gap-1.5 rounded-[10px] bg-accent text-[13px] font-medium text-accent-ink transition-transform active:scale-[0.97]"
-        >
-          <Play size={14} fill="currentColor" /> Present
-        </button>
-        <button
-          onClick={() => {
-            set({ viewMenu: false });
-            toggleFullscreen();
-          }}
-          className="flex h-9 items-center justify-center gap-1.5 rounded-[10px] bg-surface-2 text-[13px] font-medium text-ink transition-transform hover:bg-surface-3 active:scale-[0.97]"
-        >
-          <Maximize size={14} /> Full screen
-        </button>
-      </div>
-    </div>
+    </>
   );
 }
 
-export function ViewMenuButton() {
-  const open = useStore((s) => s.viewMenu);
-  const ref = useRef<HTMLDivElement>(null);
+// A toolbar button and the glass menu under it. `place` lines the menu up with its button.
+function MenuButton({ id, icon, label, place, children }: { id: ViewMenu; icon: LucideIcon; label: string; place: string; children: React.ReactNode }) {
+  const open = useStore((s) => s.viewMenu === id);
+  const button = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (!ref.current?.contains(t) && !menu.current?.contains(t)) set({ viewMenu: false });
+      if (!button.current?.contains(t) && !menu.current?.contains(t)) set({ viewMenu: null });
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && set({ viewMenu: false });
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && set({ viewMenu: null });
     window.addEventListener("pointerdown", close);
     window.addEventListener("keydown", esc);
     return () => {
@@ -150,9 +171,35 @@ export function ViewMenuButton() {
     };
   }, [open]);
   return (
-    <div ref={ref} className="relative">
-      <IconButton icon={Type} label="View options" size="sm" className="rounded-full" active={open} aria-expanded={open} onClick={() => set({ viewMenu: !open })} />
-      {open && createPortal(<ViewMenu ref={menu} />, document.body)}
+    <div ref={button} className="relative">
+      <IconButton icon={icon} label={label} size="sm" className="rounded-full" active={open} aria-expanded={open} onClick={() => set({ viewMenu: open ? null : id })} />
+      {/* Portalled: a blurred surface can't nest inside another blurred surface. */}
+      {open
+        ? createPortal(
+            <div
+              ref={menu}
+              role="dialog"
+              aria-label={label}
+              className={`glass animate-rise fixed top-[60px] z-50 origin-top-right divide-y divide-line overflow-hidden rounded-[20px] ${place}`}
+            >
+              {children}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
+  );
+}
+
+export function ViewMenuButtons() {
+  return (
+    <>
+      <MenuButton id="layout" icon={TwoPages} label="Page layout" place="right-[152px] w-[248px]">
+        <LayoutMenu />
+      </MenuButton>
+      <MenuButton id="appearance" icon={ALargeSmall} label="Themes and appearance" place="right-[118px] w-[296px]">
+        <AppearanceMenu />
+      </MenuButton>
+    </>
   );
 }

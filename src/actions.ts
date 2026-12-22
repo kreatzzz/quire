@@ -324,7 +324,7 @@ export function present() {
   const s = get();
   if (s.presenting || s.status !== "ready") return;
   beforePresent = { zoom: s.zoom, fit: s.fit, panel: s.panel };
-  set({ presenting: true, panel: null, textSel: null, selected: null, viewMenu: false });
+  set({ presenting: true, panel: null, textSel: null, selected: null, viewMenu: null });
   void document.documentElement.requestFullscreen?.().catch(() => {});
 }
 

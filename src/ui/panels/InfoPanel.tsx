@@ -70,7 +70,7 @@ export function InfoPanel() {
               </div>
             ))}
         </dl>
-        <h3 className="pt-5 pb-2 text-[11px] font-medium tracking-wide text-ink-3 uppercase">Permissions</h3>
+        <h3 className="pt-5 pb-2 text-[12px] font-medium text-ink-2">Permissions</h3>
         <ul className="grid grid-cols-2 gap-1.5">
           {PERMS.map(([k, label]) => {
             const ok = info.permissions[k];

@@ -5,6 +5,7 @@ export type Tool = "select" | "hand" | "highlight" | "note" | "draw" | "sign" | 
   | "rect" | "ellipse" | "line" | "arrow" | "textbox" | "stamp"; // markup tools: src/markup/
 export type Panel = "pages" | "outline" | "search" | "signatures" | "annotations" | "info" | "favorites" | "compare";
 export type Fit = "width" | "page" | null;
+export type ViewMenu = "layout" | "appearance";
 export type Layout = "single" | "facing" | "book";
 export type Paper = "original" | "paper" | "calm" | "night";
 export type Accent = "blue" | "purple" | "pink" | "orange" | "green" | "graphite";
@@ -30,7 +31,7 @@ export interface State {
   layout: Layout;
   continuous: boolean;
   presenting: boolean;
-  viewMenu: boolean;
+  viewMenu: ViewMenu | null; // the open toolbar menu
   // A page to scroll to once the viewer has measured itself (restoring a recent file).
   jump: number | null;
   query: string;
@@ -99,7 +100,7 @@ let state: State = {
   layout: prefs.layout ?? "single",
   continuous: prefs.continuous ?? true,
   presenting: false,
-  viewMenu: false,
+  viewMenu: null,
   jump: null,
   query: "",
   hits: [],
