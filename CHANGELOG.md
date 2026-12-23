@@ -4,6 +4,9 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.1.1]
+
+- The desktop app updates itself. Quire checks GitHub for a new version, and **Update** then **Restart to update** installs it. The `.deb` and `.rpm` packages link to the download instead. Version 0.1.0 can't do this, so install this one by hand.
 - Page layout has its own toolbar button (two sheets side by side). Themes and colours moved to the "Aa" button beside it.
 - Small headings in panels are sentence case instead of capitals.
 - Smoother, consistent motion: opening the side panel glides the pages instead of re-laying them out on every frame, menus and sheets fade out instead of vanishing, and everything shares one curve and three speeds. Reduced motion now keeps gentle fades.
@@ -25,5 +28,6 @@ The first release.
 - **Tools:** text recognition, document compare and read aloud.
 - **Apps:** Windows, macOS and Linux installers, and an installable web app that works offline.
 
-[Unreleased]: https://github.com/kreatzzz/quire/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/kreatzzz/quire/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/kreatzzz/quire/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/kreatzzz/quire/releases/tag/v0.1.0

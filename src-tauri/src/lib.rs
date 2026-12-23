@@ -14,6 +14,12 @@ fn take_opened_files(pending: tauri::State<Pending>) -> Vec<String> {
     std::mem::take(&mut *pending.0.lock().unwrap())
 }
 
+/// Reopens Quire after an update has replaced it.
+#[tauri::command]
+fn restart(app: AppHandle) {
+    app.request_restart();
+}
+
 fn queue(app: &AppHandle, paths: Vec<PathBuf>) {
     let paths: Vec<PathBuf> = paths
         .into_iter()
@@ -83,8 +89,9 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Pending::default())
-        .invoke_handler(tauri::generate_handler![take_opened_files])
+        .invoke_handler(tauri::generate_handler![take_opened_files, restart])
         .setup(|app| {
             let cwd = std::env::current_dir().unwrap_or_default();
             let args: Vec<String> = std::env::args().collect();

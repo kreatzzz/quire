@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { addFavorite, closeTab, save } from "../actions";
 import { set, tabState, useStore } from "../store";
 
-const close = () => set({ sheet: null });
+const UpdatesSheet = lazy(() => import("./UpdatesSheet"));
+
+export const close = () => set({ sheet: null });
 
 // A sheet drops from the top bar, macOS style, over a faint scrim.
-function Sheet({ label, children, onSubmit }: { label: string; children: React.ReactNode; onSubmit: () => void }) {
+export function Sheet({ label, children, onSubmit }: { label: string; children: React.ReactNode; onSubmit: () => void }) {
   return (
     <div className="scrim fixed inset-0 z-50 flex items-start justify-center bg-black/10 pt-[72px]" onPointerDown={close}>
       <form
@@ -28,7 +30,7 @@ function Sheet({ label, children, onSubmit }: { label: string; children: React.R
   );
 }
 
-const button = "h-8 rounded-full px-4 text-[13px] font-medium transition-transform active:scale-[0.97]";
+export const button = "h-8 rounded-full px-4 text-[13px] font-medium transition-transform active:scale-[0.97]";
 
 function CloseSheet({ tab }: { tab: number }) {
   const name = tabState(tab)?.fileName ?? "";
@@ -92,5 +94,11 @@ export function TabSheets() {
   const sheet = useStore((s) => s.sheet);
   if (sheet?.kind === "close") return <CloseSheet key={sheet.tab} tab={sheet.tab} />;
   if (sheet?.kind === "favorite") return <FavoriteSheet />;
+  if (sheet?.kind === "updates")
+    return (
+      <Suspense fallback={null}>
+        <UpdatesSheet />
+      </Suspense>
+    );
   return null;
 }

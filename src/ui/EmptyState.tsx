@@ -4,6 +4,8 @@ import { lastSession, openFavorite, openRecent, restoreSession } from "../action
 import { favoriteTitle, useFavorites } from "../favorites";
 import { openAppSheet } from "../pwa";
 import { listRecents, removeRecent, type Recent } from "../recents";
+import { isNative } from "../native";
+import { openUpdates, useUpdates } from "../updates";
 import { MOD } from "./IconButton";
 
 const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
@@ -74,6 +76,7 @@ export function EmptyState({ onOpen, error }: { onOpen: () => void; error: strin
   }, []);
 
   const favorites = useFavorites();
+  const newer = useUpdates().version !== null;
   // Last session's tabs come back only where file handles survive (Chromium).
   const [session, setSession] = useState(() => ("showOpenFilePicker" in window ? lastSession() : null));
   const hasRecents = !!recents?.length || !!favorites?.length;
@@ -138,9 +141,16 @@ export function EmptyState({ onOpen, error }: { onOpen: () => void; error: strin
             </div>
           </section>
         )}
-        <button onClick={() => openAppSheet()} className="mt-14 text-[12px] text-ink-3 transition-colors hover:text-ink-2">
-          Make Quire your PDF app
-        </button>
+        <div className="mt-14 flex gap-5 text-[12px] text-ink-3">
+          <button onClick={() => openAppSheet()} className="transition-colors hover:text-ink-2">
+            Make Quire your PDF app
+          </button>
+          {isNative && (
+            <button onClick={openUpdates} className={`transition-colors ${newer ? "text-accent" : "hover:text-ink-2"}`}>
+              {newer ? "Update available" : "Updates"}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

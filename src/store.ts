@@ -57,7 +57,7 @@ export interface State {
   tabs: Tab[];
   activeTab: number | null;
   // A sheet asking before an edited tab closes, or naming a new favorite.
-  sheet: { kind: "close"; tab: number } | { kind: "favorite" } | null;
+  sheet: { kind: "close"; tab: number } | { kind: "favorite" } | { kind: "updates" } | null;
 }
 
 export interface ViewSnap {

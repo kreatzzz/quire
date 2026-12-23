@@ -4,6 +4,7 @@ import { closeRevision, closeTab, moveTab, print, redo, save, switchTab, undo } 
 import { set, useStore, type Tab } from "../store";
 import { IconButton, MOD } from "./IconButton";
 import { worst, type Verdict } from "./sigStatus";
+import { UpdateButton } from "./UpdateButton";
 import { ViewMenuButtons } from "./ViewMenu";
 
 const SEAL: Record<Verdict, { text: string; cls: string }> = {
@@ -135,6 +136,7 @@ export function TopBar({ onOpen }: { onOpen: () => void }) {
       <div className="flex-1" />
 
       <div className="pointer-events-auto flex items-center gap-2.5">
+        <UpdateButton className="glass animate-fade h-10 rounded-full px-4 text-[13px] text-accent" />
         <SignatureSeal />
         <div className="glass flex h-10 items-center gap-0.5 rounded-full px-1">
           <IconButton icon={Undo2} label="Undo" shortcut={`${MOD}Z`} size="sm" className="rounded-full" disabled={!history.canUndo} onClick={() => void undo()} />

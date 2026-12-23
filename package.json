@@ -1,7 +1,7 @@
 {
   "name": "quire",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A quiet, lightweight PDF viewer that reads, reviews, signs and verifies PDFs.",
   "homepage": "https://github.com/kreatzzz/quire",
   "repository": {
@@ -27,6 +27,7 @@
     "@tauri-apps/plugin-fs": "^2.8.0",
     "@tauri-apps/plugin-http": "^2.10.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "asn1js": "^4.1.0",
     "lucide-react": "^1.94.0",
     "mupdf": "^1.28.6",

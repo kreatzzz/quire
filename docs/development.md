@@ -10,6 +10,7 @@ src/engine/signatures.ts  signature verification (lazy-loaded, only for signed P
 src/engine/client.ts      typed RPC proxy to the worker
 src/viewer/               virtualized pages, tiles, selection, tools, form fields
 src/ui/                   chrome: top bar, view menu, rail, panels, dock, palette, signature pad
+src/updates.ts            desktop updates from GitHub releases
 src/recents.ts            recent files and reading positions (IndexedDB)
 src/favorites.ts          named pages, beside recents in the same database
 src/engine/{pki,trust,revocation,sign,ids}.ts  certificate paths, trust lists, OCSP/CRL, PAdES signing, digital IDs (lazy)
@@ -34,7 +35,7 @@ Production builds register a small service worker (`src/sw.js`). It precaches th
 
 `src-tauri/` wraps the same build in a native window. The installers associate `.pdf` (role Viewer), a second launch hands its files to the running window (single-instance), and macOS "Open With" events are handled. `src/native.ts` loads the Tauri APIs only inside the desktop app: native save dialogs back the existing save code, links open in the default browser, and `fetch` from that module bypasses CORS for revocation and timestamp requests. File access is limited to files the OS opened or the user chose in a dialog.
 
-Installers are built in CI by `.github/workflows/desktop.yml` (push a `v*` tag, or run it by hand): macOS universal `.dmg`, Windows `.msi` and NSIS `.exe`, Linux `.deb`, `.rpm` and `.AppImage` for x64 and arm64. Tagged builds are attached to a draft release. To build locally you need Rust (`rustup`), and on Debian/Ubuntu:
+Installers are built in CI by `.github/workflows/desktop.yml` (push a `v*` tag, or run it by hand): macOS universal `.dmg`, Windows `.msi` and NSIS `.exe`, Linux `.deb`, `.rpm` and `.AppImage` for x64 and arm64. Tagged builds are attached to a draft release, with a `latest.json` that installed copies read to find updates. To build locally you need Rust (`rustup`), and on Debian/Ubuntu:
 
 ```sh
 sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
@@ -44,6 +45,12 @@ bunx tauri build    # installers in src-tauri/target/release/bundle/
 ```
 
 macOS needs the Xcode command line tools; Windows needs the Visual Studio C++ build tools and WebView2 (preinstalled on Windows 11).
+
+### Updates
+
+`src/updates.ts` checks `releases/latest/download/latest.json` with Tauri's updater plugin. The Windows installers, the macOS app and the AppImage replace themselves; `.deb` and `.rpm` installs link to the release page.
+
+Every update is signed. The public key is in `src-tauri/tauri.conf.json`, and the private key is the `TAURI_SIGNING_PRIVATE_KEY` repository secret. **Installed copies accept only that key, so losing it means everyone reinstalls by hand.** Without the secret, local and fork builds work but produce no update signatures. This signature is separate from Windows and Apple code signing.
 
 ## Benchmarks
 
@@ -59,4 +66,4 @@ bun run bench --no-build   # reuse dist/
 1. Set the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and move the changelog's Unreleased notes under it.
 2. Refresh the trust lists: `bun scripts/build-trust.ts`, then `bun run check`.
 3. Commit, then push a tag such as `v0.2.0`. The Desktop workflow drafts a release with every installer and `SHA256SUMS.txt`.
-4. Try an installer, then publish the draft.
+4. Try an installer, then publish the draft. Publishing is what offers the update to installed copies, so check that `latest.json` is attached.

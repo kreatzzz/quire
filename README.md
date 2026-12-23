@@ -50,6 +50,8 @@ The installers aren't signed with a paid developer certificate yet, so your syst
 - **Windows:** choose **More info**, then **Run anyway**.
 - **macOS:** open Quire once, then go to **System Settings → Privacy & Security** and choose **Open Anyway**.
 
+After that, Quire finds new versions itself and offers to restart into them. The `.deb` and `.rpm` packages link to the download instead.
+
 Each release includes `SHA256SUMS.txt` to check your download against.
 
 Quire also runs in the browser. Build it with the steps below, host `dist/` anywhere static, and install it from Chrome or Edge to open PDFs from your file manager.
@@ -58,7 +60,7 @@ Quire also runs in the browser. Build it with the steps below, host `dist/` anyw
 
 | Measure | Result | Budget |
 | --- | --- | --- |
-| JavaScript at start-up (gzip) | 116 KB | 120 KB |
+| JavaScript at start-up (gzip) | 119 KB | 120 KB |
 | Home screen ready | 84 ms | 1 s |
 | First page of a 20-page PDF | 136 ms | 0.5 s |
 | First page of a 1,000-page PDF | 176 ms | 1.5 s |

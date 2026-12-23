@@ -1,6 +1,8 @@
 # Builds the desktop installers.
 # - By hand (Actions tab): installers are kept as workflow artifacts.
-# - On a version tag (v1.2.3): they are also attached to a draft release, with checksums.
+# - On a version tag (v1.2.3): they are also attached to a draft release, with checksums and
+#   latest.json, which installed copies read to find updates.
+# Updates are signed with the TAURI_SIGNING_PRIVATE_KEY secret. Forks without it still build.
 name: Desktop
 
 on:
@@ -55,7 +57,17 @@ jobs:
           workspaces: src-tauri -> target
 
       - run: bun install --frozen-lockfile
-      - run: bunx tauri build ${{ matrix.args }}
+      - name: Build
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            bunx tauri build ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            bunx tauri build ${{ matrix.args }}
+          fi
 
       - uses: actions/upload-artifact@v7
         with:
@@ -68,6 +80,8 @@ jobs:
             src-tauri/target/**/release/bundle/deb/*.deb
             src-tauri/target/**/release/bundle/rpm/*.rpm
             src-tauri/target/**/release/bundle/appimage/*.AppImage
+            src-tauri/target/**/release/bundle/macos/*.app.tar.gz
+            src-tauri/target/**/release/bundle/*/*.sig
 
   release:
     name: Draft release
@@ -77,6 +91,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
@@ -85,5 +103,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir files && find artifacts -type f -exec mv -t files {} +
+          bun scripts/update-manifest.ts files "$GITHUB_REF_NAME"
+          rm files/*.sig
           cd files && sha256sum * > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "Quire ${GITHUB_REF_NAME#v}"
