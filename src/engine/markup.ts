@@ -10,7 +10,8 @@ export interface MarkupCtx {
   pdf(): mupdf.PDFDocument | null;
   pageCount(): number;
   pdfPage(i: number): mupdf.PDFPage;
-  stext(i: number): mupdf.StructuredText; // cached: don't destroy
+  readText(i: number): mupdf.StructuredText; // with recognised text; destroy it after use
+  layers: TextLayers; // recognised text of the active document
   edit<T>(label: string, fn: () => T): T;
   invalidate(i: number): void;
   fromPage(i: number, p: Point): Point;
@@ -139,7 +140,7 @@ const rgb = (c: RGB) => c.map(n).join(" ");
 
 // An empty glyph half an em wide (scripts/glyphless.py). Every character uses it, and a
 // ToUnicode map says which character is meant, so any script survives search and copy.
-const GLYPHLESS = "AAEAAAAKAIAAAwAgT1MvMkWWQ+IAAAEoAAAAYGNtYXAADABzAAABkAAAADRnbHlmAAAAAAAAAcwAAAABaGVhZF8WQOAAAACsAAAANmhoZWEDhgD8AAAA5AAAACRobXR4AfQAAAAAAYgAAAAGbG9jYQAAAAAAAAHEAAAABm1heHAAAwACAAABCAAAACBuYW1lqb2oSQAAAdAAAAB+cG9zdAADAAAAAAJQAAAAIAABAAAAAQAA/aw/8l8PPPUAAwPoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwACAAAAAAAAAAEAAAOE/wYAAAH0AAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAEAAAACAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwH0AZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAPz8/PwAAACAAIAOE/wYAAAOEAPoAAAAAAAAAAAAAAAAAAAAgAAAB9AAAAAAAAAAAAAIAAAADAAAAFAADAAEAAAAUAAQAIAAAAAQABAABAAAAIP//AAAAIP///+EAAQAAAAAAAAAAAAAAAAAAAAAAAAAGAE4AAQAAAAAAAQAJAAAAAQAAAAAAAgAHAAkAAQAAAAAABgAJAAAAAwABBAkAAQASABAAAwABBAkAAgAOACIAAwABBAkABgASABBHbHlwaGxlc3NSZWd1bGFyAEcAbAB5AHAAaABsAGUAcwBzAFIAZQBnAHUAbABhAHIAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+const GLYPHLESS = "AAEAAAAKAIAAAwAgT1MvMkWWQ+IAAAEoAAAAYGNtYXAADABzAAABkAAAADRnbHlmVRS2+AAAAcwAAAAaaGVhZGELQt8AAACsAAAANmhoZWEFegD8AAAA5AAAACRobXR4AfQAAAAAAYgAAAAGbG9jYQANAAAAAAHEAAAABm1heHAABAAGAAABCAAAACBuYW1lqb2oSQAAAegAAAB+cG9zdAADAAAAAAJoAAAAIAABAAAAAQAAS5TNs18PPPUAAwPoAAAAAAAAAAAAAAAAAAAAAAAA/zEB9ALOAAAAAwACAAAAAAAAAAEAAAOE/wYAAAH0AAAAAAH0AAEAAAAAAAAAAAAAAAAAAAABAAEAAAACAAQAAQAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwH0AZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAPz8/PwAAACAAIAOE/wYAAAOEAPoAAAAAAAAAAAAAAAAAAAAgAAAB9AAAAAAAAAAAAAIAAAADAAAAFAADAAEAAAAUAAQAIAAAAAQABAABAAAAIP//AAAAIP///+EAAQAAAAAAAAAAAA0AAAABAAD/MQH0As4AAwAAFREhEQH0zwOd/GMAAAAAAAAGAE4AAQAAAAAAAQAJAAAAAQAAAAAAAgAHAAkAAQAAAAAABgAJAAAAAwABBAkAAQASABAAAwABBAkAAgAOACIAAwABBAkABgASABBHbHlwaGxlc3NSZWd1bGFyAEcAbAB5AHAAaABsAGUAcwBzAFIAZQBnAHUAbABhAHIAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 // CIDToGIDMap sending all 65,536 codes to glyph 1, deflated.
 const TO_GLYPH_1 = "eNrtwgEJAAAAAqD6fzpoh2gaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgBsA/wAQ";
 const GLYPH_EM = 0.5;
@@ -185,6 +186,113 @@ endcmap CMapName currentdict /CMap defineresource pop end end`;
   });
   fontOf.set(d, font.asIndirect());
   return font;
+}
+
+// Invisible (render mode 3) text, one run per word, stretched to its box.
+function layerOps(words: TextWord[], toUser: Matrix): string {
+  const ops = ["q", `${toUser.map((v) => v.toFixed(5)).join(" ")} cm`, "BT 3 Tr"];
+  words.forEach((w, k) => {
+    const [x0, y0, x1, y1] = w.box;
+    // Boxes run from ascender to descender: 0.718 + 0.207 em in Helvetica.
+    const size = (y1 - y0) / 0.925;
+    const run = (t: string, width: number) => `${n((width / (t.length * GLYPH_EM * size)) * 100)} Tz <${utf16(t)}> Tj`;
+    ops.push(`/QOcr ${n(size)} Tf 1 0 0 -1 ${n(x0)} ${n(y1 - size * 0.207)} Tm ${run(visual(w.t), x1 - x0)}`);
+    // A real space that fills the gap, so words never run together and selection has no holes.
+    const next = words[k + 1];
+    if (w.space && next) ops.push(run(" ", Math.max(next.box[0] - x1, size * 0.1)));
+  });
+  ops.push("ET Q");
+  return ops.join("\n");
+}
+
+// The recognised text of one document, as page content. Kept by page object, so it follows a
+// page that moves, and in PDF user space, so it follows one that is turned.
+export class TextLayers {
+  private ops = new Map<number, string>();
+  // Holds one page of text at a time, to read it with MuPDF.
+  private scratch: mupdf.PDFDocument | null = null;
+  constructor(
+    private pageObject: (i: number) => number,
+    private changed: (i: number | "all") => void,
+  ) {}
+
+  get size() {
+    return this.ops.size;
+  }
+  has = (i: number) => this.ops.size > 0 && this.ops.has(this.pageObject(i));
+  set(i: number, ops: string) {
+    this.ops.set(this.pageObject(i), ops);
+    this.changed(i);
+  }
+  delete(i: number) {
+    if (this.ops.delete(this.pageObject(i))) this.changed(i);
+  }
+  clear() {
+    this.ops.clear();
+    this.changed("all");
+  }
+  destroy() {
+    this.scratch?.destroy();
+    this.scratch = null;
+  }
+
+  // The page's text together with what was recognised on it.
+  read(i: number, p: mupdf.Page, options: string): mupdf.StructuredText {
+    const ops = this.ops.size ? this.ops.get(this.pageObject(i)) : undefined;
+    if (!ops) return p.toStructuredText(options);
+    const toPage = (p as mupdf.PDFPage).getTransform();
+    if (this.scratch && this.scratch.countObjects() > 2000) this.destroy(); // pages leave objects behind
+    const d = (this.scratch ??= new mupdf.PDFDocument());
+    const fonts = d.newDictionary();
+    fonts.put("QOcr", glyphless(d));
+    const box = mupdf.Rect.transform(p.getBounds(), mupdf.Matrix.invert(toPage));
+    d.insertPage(-1, d.addPage(box, 0, { Font: fonts }, ops));
+    const layer = d.loadPage(0) as mupdf.PDFPage;
+    const list = new mupdf.DisplayList(p.getBounds());
+    const dev = new mupdf.DisplayListDevice(list);
+    p.runPageContents(dev, mupdf.Matrix.identity);
+    layer.runPageContents(dev, mupdf.Matrix.concat(mupdf.Matrix.invert(layer.getTransform()), toPage));
+    dev.close();
+    const st = list.toStructuredText(options);
+    dev.destroy();
+    list.destroy();
+    layer.destroy();
+    d.deletePage(0);
+    return st;
+  }
+
+  // Writes the text into a copy of the document, so other apps can search it too.
+  writeTo(d: mupdf.PDFDocument) {
+    for (let i = 0; i < d.countPages(); i++) {
+      const ops = this.ops.get(this.pageObject(i));
+      if (!ops) continue;
+      const po = d.findPage(i);
+      let res = po.getInheritable("Resources");
+      if (!res.isDictionary()) {
+        res = d.addObject({});
+        po.put("Resources", res);
+      } else if (!po.get("Resources").isDictionary()) {
+        // Inherited from the page tree: give this page its own copy before adding to it.
+        res = d.addObject(d.newDictionary());
+        po.getInheritable("Resources").forEach((v, k) => res.put(k, v));
+        po.put("Resources", res);
+      }
+      let fonts = res.get("Font");
+      if (!fonts.isDictionary()) {
+        fonts = d.newDictionary();
+        res.put("Font", fonts);
+      }
+      fonts.put("QOcr", glyphless(d));
+      // Wrap the old content in q … Q so its graphics state can't leak into ours.
+      const old = po.get("Contents");
+      const contents = d.newArray();
+      contents.push(d.addStream("q\n", {}));
+      if (old.isArray()) old.forEach((v) => contents.push(v));
+      else if (!old.isNull()) contents.push(old);
+      contents.push(d.addStream(`Q ${ops}`, {}));
+      po.put("Contents", contents);
+    }
+  }
 }
 
 // ---------- stamps ----------
@@ -307,7 +415,7 @@ export function markupApi(ctx: MarkupCtx) {
   }
 
   // Words with boxes, in reading order as MuPDF extracts them.
-  function wordsOf(page: mupdf.Page, origin: Point): Word[] {
+  function wordsOf(st: mupdf.StructuredText, origin: Point): Word[] {
     const out: Word[] = [];
     let t = "";
     let box: Rect | null = null;
@@ -316,7 +424,6 @@ export function markupApi(ctx: MarkupCtx) {
       t = "";
       box = null;
     };
-    const st = page.toStructuredText("preserve-whitespace");
     st.walk({
       onChar(c, _o, _f, _s, q) {
         if (/\s/.test(c)) return flush();
@@ -333,16 +440,18 @@ export function markupApi(ctx: MarkupCtx) {
     return out;
   }
 
-  // The boxes of the lines of text on a page.
+  // The boxes of the lines of the page's own text, without what was recognised.
   const lineBoxes = (i: number): Rect[] => {
     const out: Rect[] = [];
     let text = "";
     let box: number[] = [];
-    ctx.stext(i).walk({
+    const st = ctx.pdfPage(i).toStructuredText("preserve-whitespace");
+    st.walk({
       beginLine: (b) => void ([text, box] = ["", b]),
       onChar: (c) => void (text += c),
       endLine: () => void (text.trim() && out.push(ctx.rectToPage(i, box))),
     });
+    st.destroy();
     return out;
   };
 
@@ -391,7 +500,7 @@ export function markupApi(ctx: MarkupCtx) {
     let heavy = 0;
     let sizes = new Map<number, number>();
     let ends = [0, 0, 0];
-    const st = p.toStructuredText("preserve-whitespace");
+    const st = ctx.readText(i);
     st.walk({
       beginLine(box, _mode, d) {
         [dir, text, top, heavy, sizes] = [d, "", box[1] - oy, 0, new Map()];
@@ -792,7 +901,7 @@ export function markupApi(ctx: MarkupCtx) {
     // picture fills it and only a little text (a typed header, a page number, a stamp) lies on top.
     async scannedPages(from: number, count: number): Promise<number[]> {
       const out: number[] = [];
-      for (let i = from; i < Math.min(from + count, ctx.pageCount()); i++) if (isScan(i)) out.push(i);
+      for (let i = from; i < Math.min(from + count, ctx.pageCount()); i++) if (!ctx.layers.has(i) && isScan(i)) out.push(i);
       return out;
     },
 
@@ -807,11 +916,11 @@ export function markupApi(ctx: MarkupCtx) {
       return { file: out, leaders };
     },
 
-    // Invisible (render mode 3) text, one run per word, stretched to its box, so search,
-    // selection and copy work on a scanned page. `matrix` maps the words' space to the page:
-    // words on a crooked or sideways scan are measured upright.
+    // Keeps recognised words beside the document: search, selection and copy see them, but the
+    // file, its undo history and its signatures don't change. `save` can write them in.
+    // `matrix` maps the words' space to the page: words on a crooked or sideways scan are
+    // measured upright. No words is an answer too: the page won't count as unread again.
     async addTextLayer(i: number, words: TextWord[], matrix: Matrix = [1, 0, 0, 1, 0, 0]): Promise<number> {
-      const d = doc();
       const typed = lineBoxes(i);
       const usable = words.filter((w) => {
         if (!w.t.trim() || w.box[2] <= w.box[0] || w.box[3] <= w.box[1]) return false;
@@ -820,62 +929,27 @@ export function markupApi(ctx: MarkupCtx) {
         const [px, py] = [matrix[0] * x + matrix[2] * y + matrix[4], matrix[1] * x + matrix[3] * y + matrix[5]];
         return !typed.some((r) => px >= r[0] && px <= r[2] && py >= r[1] && py <= r[3]);
       });
-      if (!usable.length) return 0;
-      ctx.edit("Recognize text", () => {
-        const p = ctx.pdfPage(i);
-        const po = p.getObject();
-        // Upright space → page space → PDF user space.
-        const [ox, oy] = ctx.fromPage(i, [0, 0]);
-        const user = mupdf.Matrix.concat(mupdf.Matrix.translate(ox, oy), mupdf.Matrix.invert(p.getTransform()));
-        const ops = ["Q q", `${mupdf.Matrix.concat(matrix, user).map((v) => v.toFixed(5)).join(" ")} cm`, "BT 3 Tr"];
-        usable.forEach((w, k) => {
-          const [x0, y0, x1, y1] = w.box;
-          // Boxes run from ascender to descender: 0.718 + 0.207 em in Helvetica.
-          const size = (y1 - y0) / 0.925;
-          const run = (t: string, width: number) => `${n((width / (t.length * GLYPH_EM * size)) * 100)} Tz <${utf16(t)}> Tj`;
-          ops.push(`/QOcr ${n(size)} Tf 1 0 0 -1 ${n(x0)} ${n(y1 - size * 0.207)} Tm ${run(visual(w.t), x1 - x0)}`);
-          // A real space that fills the gap, so words never run together and selection has no holes.
-          const next = usable[k + 1];
-          if (w.space && next) ops.push(run(" ", Math.max(next.box[0] - x1, size * 0.1)));
-        });
-        ops.push("ET Q");
-        let res = po.getInheritable("Resources");
-        if (!res.isDictionary()) {
-          res = d.addObject({});
-          po.put("Resources", res);
-        } else if (!po.get("Resources").isDictionary()) {
-          // Inherited from the page tree: give this page its own copy before adding to it.
-          res = d.addObject(d.newDictionary());
-          po.getInheritable("Resources").forEach((v, k) => res.put(k, v));
-          po.put("Resources", res);
-        }
-        let fontsDict = res.get("Font");
-        if (!fontsDict.isDictionary()) {
-          fontsDict = d.newDictionary();
-          res.put("Font", fontsDict);
-        }
-        fontsDict.put("QOcr", glyphless(d));
-        // Wrap the old content in q … Q so its graphics state can't leak into ours.
-        const old = po.get("Contents");
-        const contents = d.newArray();
-        contents.push(d.addStream("q\n", {}));
-        if (old.isArray()) old.forEach((v) => contents.push(v));
-        else if (!old.isNull()) contents.push(old);
-        contents.push(d.addStream(ops.join("\n"), {}));
-        po.put("Contents", contents);
-        ctx.invalidate(i);
-      });
+      // Upright space → page space → PDF user space.
+      const p = ctx.pdfPage(i);
+      const [ox, oy] = ctx.fromPage(i, [0, 0]);
+      const user = mupdf.Matrix.concat(mupdf.Matrix.translate(ox, oy), mupdf.Matrix.invert(p.getTransform()));
+      ctx.layers.set(i, usable.length ? layerOps(usable, mupdf.Matrix.concat(matrix, user)) : "");
       return usable.length;
+    },
+
+    // Forgets all recognised text, to read again in another language.
+    async clearTextLayers(): Promise<void> {
+      ctx.layers.clear();
     },
 
     // ---------- words (compare, read aloud) ----------
 
     async pageWords(i: number): Promise<Word[]> {
-      return wordsOf(ctx.pdfPage(i), ctx.fromPage(i, [0, 0]));
+      return wordsOf(ctx.readText(i), ctx.fromPage(i, [0, 0]));
     },
 
     async docWords(): Promise<Word[][]> {
-      return Array.from({ length: ctx.pageCount() }, (_, i) => wordsOf(ctx.pdfPage(i), ctx.fromPage(i, [0, 0])));
+      return Array.from({ length: ctx.pageCount() }, (_, i) => wordsOf(ctx.readText(i), ctx.fromPage(i, [0, 0])));
     },
 
     // Lines with their size and weight, for contents detection (src/contents/).
@@ -893,7 +967,7 @@ export function markupApi(ctx: MarkupCtx) {
         for (let i = 0; i < other.countPages(); i++) {
           const p = other.loadPage(i);
           const [x0, y0] = p.getBounds();
-          pages.push(wordsOf(p, [x0, y0]));
+          pages.push(wordsOf(p.toStructuredText("preserve-whitespace"), [x0, y0]));
           p.destroy();
         }
         return pages;

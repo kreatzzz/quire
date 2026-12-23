@@ -249,6 +249,180 @@ truth["contents"]["book-contents"] = [entry(e["title"], e["page"] + FRONT, e["le
 scan("scan-book", [image_of(q) for q in book], [q.get_text() for q in book])
 truth["contents"]["scan-book"] = truth["contents"]["book-contents"]
 
+# ---------- books with parts, as publishers set them ----------
+
+class Book:
+    """Front matter, a printed contents page and short chapters with running headers.
+
+    `style` picks how the contents page is set:
+      parts    "PART ONE" and its title centred without a page number, then "1. Title  12"
+      romans   "I  Title  1" and "1  Title  3" from the same left edge, sections indented
+      hanging  chapter numbers in their own column, long titles wrapped, sections indented
+      plain    no numbers at all: parts in capitals, chapters and sections by indent
+      none     no contents page: only the headings in the body
+    """
+
+    PARTS = [
+        ("Where Harbours Go Wrong", [("Pilots and Unsuccessful Captains", ["Guessing the depth", "Following the crowd"]), ("The Nature of the Coast Works Against Sailors", ["Up-front charges", "Short-term tides"]), ("Rules of Thumb and Their Dangers", [])]),
+        ("A Philosophy of Measurement", [("Defining Your Goals at Sea", ["Aim for safety first"]), ("The Importance of a Margin of Water Beneath the Keel in Every Season of the Year", ["Why depth matters", "How much is enough"]), ("At the Root of a Measured Approach", [])]),
+        ("The Process of Taking Soundings", [("Research: The Challenge of Finding Good Anchorage", ["Where to look"]), ("Tables and Trading Routes", []), ("Repairing the Gauge", ["Costs of delay", "Partial repairs"])]),
+    ]
+    WORDS = ["ONE", "TWO", "THREE"]
+    ROMAN = ["I", "II", "III"]
+
+    def __init__(self, name, style):
+        self.name, self.style = name, style
+        self.d, self.list, self.rows = pymupdf.open(), [], []
+        self.k = 0
+        self.body()
+        self.front()
+        self.write()
+
+    def text(self, y, n=2):
+        for _ in range(n):
+            t = PARAS[self.k % len(PARAS)]
+            self.k += 1
+            y = 760 - self.p.insert_textbox(pymupdf.Rect(80, y, 515, 760), t, fontsize=11, fontname="tiro") + 8
+        return y
+
+    def page(self, running=None):
+        self.p = self.d.new_page(width=W, height=H)
+        n = len(self.d)
+        if running:
+            left = n % 2 == 0
+            self.p.insert_text((80, 50), f"{n}   THE MARGIN OF WATER" if left else running, fontsize=9, fontname="tiro")
+            if not left:
+                self.p.insert_text((500, 50), str(n), fontsize=9, fontname="tiro")
+        else:
+            self.p.insert_text((290, 810), str(n), fontsize=9, fontname="tiro")
+
+    def add(self, title, level, kind, no=None):
+        self.rows.append((title, len(self.d), level, kind, no))
+        self.list.append([title, len(self.d) - 1, level])
+
+    def centre(self, y, t, size, font="tiro"):
+        self.p.insert_text(((W - pymupdf.get_text_length(t, font, size)) / 2, y), t, fontsize=size, fontname=font)
+
+    def body(self):
+        ch = 0
+        for i, (part, chapters) in enumerate(self.PARTS):
+            self.page()
+            self.centre(300, f"PART {self.WORDS[i]}", 14)
+            self.centre(335, part, 24, "tibo")
+            self.add(part, 0, "part", i)
+            for title, sections in chapters:
+                ch += 1
+                self.page()
+                self.p.insert_text((80, 120), str(ch), fontsize=30, fontname="tibo")
+                y = 760 - 0
+                room = self.p.insert_textbox(pymupdf.Rect(80, 135, 515, 260), title, fontsize=22, fontname="tibo")
+                y = 260 - room + 16
+                self.add(title, 1, "chapter", ch)
+                y = self.text(y, 1)
+                for s in sections:
+                    if y > 560:
+                        self.page(title)
+                        y = 90
+                    y += 22
+                    self.p.insert_text((80, y), s, fontsize=13, fontname="tibi")
+                    self.add(s, 2, "section")
+                    y = self.text(y + 8, 1)
+                self.page(title)
+                self.text(80, 2)
+        self.page()
+        self.p.insert_text((80, 120), "Glossary", fontsize=22, fontname="tibo")
+        self.add("Glossary", 0, "back")
+        self.text(140, 2)
+
+    def right(self, y, x, title, n, size, font):
+        """A row with its page number on the right; long titles wrap."""
+        words, line = title.split(), ""
+        lines = []
+        for w in words:
+            if pymupdf.get_text_length(f"{line} {w}", font, size) > 400 - (x - 90):
+                lines.append(line)
+                line = w
+            else:
+                line = f"{line} {w}".strip()
+        lines.append(line)
+        for t in lines:
+            self.p.insert_text((x, y), t, fontsize=size, fontname=font)
+            y += size * 1.25
+        y -= size * 1.25
+        self.p.insert_text((505 - pymupdf.get_text_length(str(n), font, size), y), str(n), fontsize=size, fontname=font)
+        return y
+
+    def front(self):
+        body, self.d = self.d, pymupdf.open()
+        self.p = self.d.new_page(width=W, height=H)
+        self.centre(300, "The Margin of Water", 32, "tibo")
+        self.p = self.d.new_page(width=W, height=H)
+        self.text(560, 1)
+        if self.style != "none":
+            self.p = self.d.new_page(width=W, height=H)
+            self.centre(100, "CONTENTS", 18)
+            y = 150
+            pre = {"title": "Preface", "n": "v"}
+            y = self.right(y, 90, pre["title"], pre["n"], 11, "tiro") + 10
+            for title, n, level, kind, no in self.rows:
+                if y > 730:
+                    self.p = self.d.new_page(width=W, height=H)
+                    y = 90
+                y += 17
+                st = self.style
+                if kind == "part":
+                    y += 12
+                    if st == "parts":
+                        self.centre(y, f"PART {self.WORDS[no]}", 11)
+                        y += 16
+                        self.centre(y, title, 12, "tibo")
+                        y += 6
+                    elif st == "romans":
+                        self.p.insert_text((90, y), self.ROMAN[no], fontsize=12, fontname="tibo")
+                        y = self.right(y, 112, title, n, 12, "tibo")
+                    elif st == "hanging":
+                        y = self.right(y, 90, f"Part {self.ROMAN[no]}. {title}", n, 12, "tibo")
+                    else:
+                        self.p.insert_text((90, y), title.upper(), fontsize=11, fontname="tiro")
+                elif kind == "chapter":
+                    if st in ("parts", "romans"):
+                        self.p.insert_text((90, y), f"{no}." if st == "parts" else str(no), fontsize=11, fontname="tiro")
+                        y = self.right(y, 112, title, n, 11, "tiro")
+                    elif st == "hanging":
+                        self.p.insert_text((104 if no < 10 else 98, y), str(no), fontsize=11, fontname="tiro")
+                        y = self.right(y, 126, title, n, 11, "tiro")
+                    else:
+                        y = self.right(y, 90, title, n, 11, "tiro")
+                elif kind == "section":
+                    y = self.right(y, {"plain": 108}.get(st, 140), title, n, 10, "tiit")
+                else:
+                    y = self.right(y + 12, 90, title, n, 11, "tiro")
+        while len(self.d) < 5:
+            self.p = self.d.new_page(width=W, height=H)
+        self.p.insert_text((80, 120), "Preface", fontsize=22, fontname="tibo")
+        self.text(140, 2)
+        self.p.insert_text((290, 810), "v", fontsize=9, fontname="tiro")
+        self.d.new_page(width=W, height=H)
+        self.offset = len(self.d)
+        self.d.insert_pdf(body)
+
+    def write(self):
+        want = [entry("Preface", self.offset - 2)]
+        for (title, page, level), (_, _, _, kind, no) in zip(self.list, self.rows):
+            if kind == "part":
+                title = {"parts": f"PART {self.WORDS[no]}: {title}", "none": f"PART {self.WORDS[no]}: {title}", "romans": f"{self.ROMAN[no]} {title}", "hanging": f"Part {self.ROMAN[no]}. {title}", "plain": title.upper()}.get(self.style, title)
+            want.append(entry(title, page + self.offset, level))
+        self.d.save(f"{out}/{self.name}.pdf", garbage=3, deflate=True)
+        truth["contents"][self.name] = want
+        # Scanned a little crooked, each page its own way.
+        images = [noisy(image_of(q).rotate([0.5, -0.7, 0.3, -0.4][k % 4], Image.BICUBIC, fillcolor=250), k) if k % 5 == 0 else image_of(q).rotate([0.5, -0.7, 0.3, -0.4][k % 4], Image.BICUBIC, fillcolor=250) for k, q in enumerate(self.d)]
+        scan(f"scan-{self.name}", images, [q.get_text() for q in self.d], quality=60)
+        truth["contents"][f"scan-{self.name}"] = want
+
+
+for style in ["parts", "romans", "hanging", "plain", "none"]:
+    Book(f"book-{style}", style)
+
 # Things that must yield nothing: a letter, and an invoice whose rows end in numbers.
 d = pymupdf.open()
 p = d.new_page(width=W, height=H)

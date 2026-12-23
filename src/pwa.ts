@@ -2,7 +2,7 @@
 // Imported once from main.tsx so `beforeinstallprompt` is caught early.
 import { useSyncExternalStore } from "react";
 import { isNative } from "./native";
-import { get, subscribe } from "./store";
+import { get, set, subscribe } from "./store";
 
 interface InstallPrompt extends Event {
   prompt(): Promise<void>;
@@ -53,10 +53,22 @@ function watchUpdates(reg: ServiceWorkerRegistration) {
   setTimeout(() => ((ready = true), apply()), 3000);
 }
 
+// The desktop app can make the change itself, so it has its own, smaller sheet.
 export const openAppSheet = (v = true) => {
+  if (isNative) return set({ sheet: { kind: "default-app" } });
   open = v;
   emit();
 };
+
+// The desktop app asks once, shortly after launch, unless it already opens PDFs.
+const ASKED_KEY = "quire:asked-default-app";
+if (import.meta.env.PROD && isNative && !localStorage.getItem(ASKED_KEY))
+  setTimeout(async () => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    if ((await invoke<boolean>("is_default_app")) || get().sheet) return;
+    localStorage.setItem(ASKED_KEY, "yes");
+    openAppSheet();
+  }, 1500);
 
 export function usePwa() {
   return useSyncExternalStore(

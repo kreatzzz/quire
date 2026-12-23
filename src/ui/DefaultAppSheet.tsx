@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { install, isNative, openAppSheet, usePwa } from "../pwa";
+import { install, openAppSheet, usePwa } from "../pwa";
 import { Segmented } from "./IconButton";
 
 type OS = "windows" | "macos" | "chromeos" | "linux";
@@ -11,7 +11,7 @@ const OSES: { id: OS; label: string }[] = [
   { id: "linux", label: "Linux" },
 ];
 
-const STEPS: Record<OS, string[]> = {
+export const STEPS: Record<OS, string[]> = {
   windows: ["Open Settings › Apps › Default apps.", "Under Set a default for a file type, search for .pdf.", "Select the current app, choose Quire, then Set default."],
   macos: ["In Finder, select any PDF and press ⌘I.", "Under Open with, choose Quire.", "Click Change All… and confirm."],
   chromeos: ["In Files, right-click a PDF.", "Choose Open with › Change default.", "Pick Quire."],
@@ -22,7 +22,7 @@ const STEPS: Record<OS, string[]> = {
   ],
 };
 
-function detectOS(): OS {
+export function detectOS(): OS {
   const ua = navigator.userAgent;
   if (/CrOS/.test(ua)) return "chromeos";
   if (/Mac/.test(ua)) return "macos";
@@ -72,7 +72,7 @@ export default function DefaultAppSheet() {
     return () => window.removeEventListener("keydown", h, true);
   }, []);
 
-  const showSteps = isNative || (fileHandling && !mobile);
+  const showSteps = fileHandling && !mobile;
 
   return (
     <div className="scrim fixed inset-0 z-50 grid place-items-center bg-black/20" onPointerDown={close}>
@@ -84,15 +84,13 @@ export default function DefaultAppSheet() {
       >
         <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">Make Quire your PDF app</h2>
         <p className="mt-1 text-[12.5px] leading-snug text-ink-2">
-          {isNative ? "Quire is installed on this computer. Make it the default once and PDFs open here." : "Install Quire from your browser, then make it the default for PDF files."}
+          Install Quire from your browser, then make it the default for PDF files.
         </p>
 
-        {!isNative && (
-          <section className="mt-5">
-            <h3 className="mb-2 text-[11px] font-medium text-ink-3">Install</h3>
-            <InstallStatus />
-          </section>
-        )}
+        <section className="mt-5">
+          <h3 className="mb-2 text-[11px] font-medium text-ink-3">Install</h3>
+          <InstallStatus />
+        </section>
 
         {showSteps && (
           <section className="mt-5">
@@ -103,7 +101,7 @@ export default function DefaultAppSheet() {
                 <li key={s}>{s}</li>
               ))}
             </ol>
-            {!isNative && <p className="mt-3 text-[12px] leading-snug text-ink-3">The first time a PDF opens this way, the browser asks whether Quire may open it. Choose Allow.</p>}
+            <p className="mt-3 text-[12px] leading-snug text-ink-3">The first time a PDF opens this way, the browser asks whether Quire may open it. Choose Allow.</p>
           </section>
         )}
 

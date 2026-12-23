@@ -1,6 +1,12 @@
 // Recently opened files, kept in IndexedDB so file handles survive reloads.
 // Like Sumatra, each entry also remembers where you were reading.
 
+import { isNative, readFile } from "./native";
+
+// How to reach a file again: a browser's handle, or a path in the desktop app. (The Windows
+// web view has handles too, but asks for permission each time one is used again.)
+export type FileRef = FileSystemFileHandle | { path: string };
+
 export interface Recent {
   key: string; // name + size: stable enough to recognise the same file again
   name: string;
@@ -9,7 +15,7 @@ export interface Recent {
   page: number;
   pageCount: number;
   thumb?: Blob;
-  handle?: FileSystemFileHandle;
+  handle?: FileRef;
 }
 
 const DB = "quire";
@@ -85,13 +91,15 @@ export async function removeRecent(key: string) {
   }
 }
 
-// Re-reading a stored handle needs permission again after a reload.
-export async function fileFromHandle(handle: FileSystemFileHandle): Promise<File | null> {
+// Null when the file has to be chosen again. A stored handle needs permission after a reload.
+export async function fileFromHandle(ref: FileRef): Promise<File | null> {
+  if ("path" in ref) return readFile(ref.path);
+  if (isNative) return null;
   type Perm = { queryPermission?: (o: object) => Promise<string>; requestPermission?: (o: object) => Promise<string> };
-  const h = handle as FileSystemFileHandle & Perm;
+  const h = ref as FileSystemFileHandle & Perm;
   const opts = { mode: "read" };
   if (h.queryPermission && (await h.queryPermission(opts)) !== "granted") {
     if (!h.requestPermission || (await h.requestPermission(opts)) !== "granted") return null;
   }
-  return handle.getFile();
+  return h.getFile();
 }

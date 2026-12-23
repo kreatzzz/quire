@@ -18,8 +18,8 @@ function serviceWorker(): Plugin {
       const files = (readdirSync(out, { recursive: true, withFileTypes: true }) as import("node:fs").Dirent[])
         .filter((d) => d.isFile())
         .map((d) => relative(out, join(d.parentPath, d.name)).split(sep).join("/"))
-        // trust/ (signature roots, megabytes) is cached on first use instead; see src/sw.js.
-        .filter((f) => f !== "sw.js" && f !== "index.html" && !f.endsWith(".map") && !f.startsWith("trust/"))
+        // trust/ (signature roots) and text recognition, megabytes each, are cached on first use instead; see src/sw.js.
+        .filter((f) => f !== "sw.js" && f !== "index.html" && !f.endsWith(".map") && !/^(trust|ocr)\/|^assets\/(tesseract-core|worker\.min)/.test(f))
         .sort();
       const hash = createHash("sha256");
       for (const f of [...files, "index.html"]) hash.update(f).update(readFileSync(join(out, f)));

@@ -1,22 +1,17 @@
-// OCR for scanned pages. This module and tesseract.js load only when someone
-// runs "Recognize text…". The engine (~1 MB) and language data (0.6–4 MB each)
-// come from jsDelivr the first time. The engine is kept in Cache Storage; language
-// data goes where tesseract.js itself looks for it (IndexedDB, below).
+// The recognisers: several Tesseract workers, so a book is read on all but two cores. The
+// engine and English come with Quire. Another language is downloaded once, when chosen, and
+// kept where tesseract.js itself looks for it (IndexedDB, below).
 import { createWorker, type ImageLike, type Worker, type WorkerParams } from "tesseract.js";
-import { engine } from "../engine/client";
-import { search } from "../actions";
-import { bumpPages, get, set, textChanged } from "../store";
-import { PARAMS, readPage, type ReadOptions } from "./page";
-import type { Turn } from "./words";
+import plainCore from "tesseract.js-core/tesseract-core-simd-lstm.wasm.js?url";
+import fastCore from "tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js?url";
+import workerPath from "tesseract.js/dist/worker.min.js?url";
+import { PARAMS, type Recognize } from "./page";
 
-const CORE = "https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/tesseract-core-simd-lstm.wasm.js";
-const WORKER = "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js";
 const langUrl = (code: string) => `https://cdn.jsdelivr.net/npm/@tesseract.js-data/${code}/4.0.0_best_int/${code}.traineddata.gz`;
-const CACHE = "quire-ocr-v1";
 
-// Download sizes as served (compressed), for the sheet's "downloads … once" line.
+// `mb`: what choosing it downloads.
 export const LANGS: { code: string; name: string; mb: number }[] = [
-  { code: "eng", name: "English", mb: 3 },
+  { code: "eng", name: "English", mb: 0 },
   { code: "ara", name: "Arabic", mb: 1.7 },
   { code: "chi_sim", name: "Chinese (Simplified)", mb: 1.7 },
   { code: "chi_tra", name: "Chinese (Traditional)", mb: 1.7 },
@@ -45,19 +40,8 @@ export const LANGS: { code: string; name: string; mb: number }[] = [
   { code: "ukr", name: "Ukrainian", mb: 2.1 },
   { code: "vie", name: "Vietnamese", mb: 1.4 },
 ];
-export const ENGINE_MB = 1.2;
 
-async function cache() {
-  try {
-    return await caches.open(CACHE);
-  } catch {
-    return null; // no Cache Storage (insecure origin, private mode): download each time
-  }
-}
-
-// tesseract.js reads language data from idb-keyval's default store, keyed by path.
-// We fill it ourselves so the download shows progress. (Passing the data in directly
-// hits a tesseract.js 7 bug: it names the language after the bytes.)
+// (Passing the data in directly hits a tesseract.js 7 bug: it names the language after the bytes.)
 const LANG_KEY = (code: string) => `./${code}.traineddata`;
 function idb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -71,119 +55,52 @@ function idb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest
     };
   });
 }
-const storedKeys = () => idb("readonly", (s) => s.getAllKeys()).then((k) => new Set(k), () => new Set<IDBValidKey>());
 
-// Which pieces are already on this device, so the sheet can say what it will download.
-export async function cachedLangs(): Promise<{ engine: boolean; langs: Set<string> }> {
-  const c = await cache();
-  const engine = !!(await c?.match(CORE));
-  const have = await storedKeys();
-  return { engine, langs: new Set(LANGS.filter((l) => have.has(LANG_KEY(l.code))).map((l) => l.code)) };
+async function fetchLanguage(code: string) {
+  const have = await idb("readonly", (s) => s.getKey(LANG_KEY(code))).catch(() => undefined);
+  if (code === "eng" || have) return;
+  const res = await fetch(langUrl(code));
+  if (!res.ok) throw new Error(`Download failed (${res.status})`);
+  // Stored gzipped; tesseract.js unzips what it reads.
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  await idb("readwrite", (s) => s.put(bytes, LANG_KEY(code)));
 }
 
-async function download(url: string, onProgress: (done: number, total: number) => void, signal: AbortSignal): Promise<Blob> {
-  const res = await fetch(url, { signal });
-  if (!res.ok || !res.body) throw new Error(`Download failed (${res.status})`);
-  const total = Number(res.headers.get("content-length")) || 0;
-  const chunks: Uint8Array[] = [];
-  let done = 0;
-  const reader = res.body.getReader();
-  for (;;) {
-    const { done: end, value } = await reader.read();
-    if (end) break;
-    chunks.push(value);
-    done += value.length;
-    onProgress(done, total);
-  }
-  return new Blob(chunks as BlobPart[], { type: res.headers.get("content-type") ?? "application/octet-stream" });
-}
+// A module using one relaxed SIMD instruction: browsers that accept it can run the faster engine.
+const RELAXED = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 1, 253, 15, 65, 2, 253, 15, 253, 128, 2, 11];
+const corePath = new URL(WebAssembly.validate(new Uint8Array(RELAXED)) ? fastCore : plainCore, location.href).href;
 
-async function fetchCached(url: string, onProgress: (done: number, total: number) => void, signal: AbortSignal): Promise<Blob> {
-  const c = await cache();
-  const hit = await c?.match(url);
-  if (hit) return hit.blob();
-  const blob = await download(url, onProgress, signal);
-  await c?.put(url, new Response(blob)).catch(() => {});
-  return blob;
-}
+// Two cores stay free for the page and the rest of the computer; each recogniser takes about 150 MB.
+const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
+export const COUNT = Math.max(1, Math.min(memory < 8 ? 2 : 6, (navigator.hardwareConcurrency || 4) - 2));
 
-export interface OcrRun {
-  pages: number[];
+export interface Recognizers {
   lang: string;
-  signal: AbortSignal;
-  onStatus: (text: string) => void;
+  all: Recognize[];
+  close(): void;
 }
 
-export interface OcrResult {
-  pages: number; // pages that got a text layer
-  words: number;
-  skipped: number; // already had text
-}
-
-export async function recognize({ pages, lang, signal, onStatus }: OcrRun): Promise<OcrResult> {
-  const tab = get().activeTab;
-  const pct = (d: number, t: number) => (t ? ` ${Math.round((d / t) * 100)}%` : "");
-  const name = LANGS.find((l) => l.code === lang)?.name ?? lang;
-
-  onStatus("Downloading the text recognition engine…");
-  const core = await fetchCached(CORE, (d, t) => onStatus(`Downloading the text recognition engine…${pct(d, t)}`), signal);
-  const script = await fetchCached(WORKER, () => {}, signal);
-  if (!(await storedKeys()).has(LANG_KEY(lang))) {
-    const gz = await download(langUrl(lang), (d, t) => onStatus(`Downloading ${name} language data…${pct(d, t)}`), signal);
-    // Stored gzipped; tesseract.js unzips what it reads.
-    const bytes = new Uint8Array(await gz.arrayBuffer());
-    await idb("readwrite", (s) => s.put(bytes, LANG_KEY(lang)));
-  }
-  signal.throwIfAborted();
-
-  onStatus("Starting…");
-  const urls = [URL.createObjectURL(script), URL.createObjectURL(core)];
-  let worker: Worker | null = null;
-  const stop = () => void worker?.terminate();
-  signal.addEventListener("abort", stop);
-  const result: OcrResult = { pages: 0, words: 0, skipped: 0 };
+export async function startRecognizers(lang: string): Promise<Recognizers> {
+  await fetchLanguage(lang);
+  const workers: Worker[] = [];
+  const close = () => workers.forEach((w) => void w.terminate());
   try {
-    worker = await createWorker(lang, 1, {
-      workerPath: urls[0],
-      // tesseract.js picks a file by URL suffix; the fragment keeps "…js" without changing what loads.
-      corePath: `${urls[1]}#core.js`,
-      cacheMethod: "readOnly",
-      workerBlobURL: true,
-    });
-    await worker.setParameters(PARAMS as Partial<WorkerParams>);
-    const recognizeImage = (image: Uint8Array, options: ReadOptions) =>
-      worker!.recognize(image as unknown as ImageLike, options, { blocks: true });
-    let turn: Turn = 0;
-    for (const [k, i] of pages.entries()) {
-      signal.throwIfAborted();
-      if (get().activeTab !== tab) throw new Error("Stopped because another document is showing");
-      onStatus(pages.length > 1 ? `Reading page ${k + 1} of ${pages.length}…` : "Reading the page…");
-      if (!(await engine.scannedPages(i, 1)).length) {
-        result.skipped++;
-        continue;
-      }
-      const size = get().info!.pages[i];
-      const read = await readPage(recognizeImage, (scale, t) => engine.ocrImage(i, scale, t), size, turn);
-      signal.throwIfAborted();
-      if (get().activeTab !== tab) throw new Error("Stopped because another document is showing");
-      const n = await engine.addTextLayer(i, read.words, read.matrix);
-      if (n) {
-        turn = read.turn;
-        result.pages++;
-        result.words += n;
-        bumpPages([i]);
-        set({ history: await engine.history() });
-      }
-    }
-    return result;
-  } finally {
-    signal.removeEventListener("abort", stop);
-    stop();
-    // Also after a stop: the pages read so far keep their text. Contents and Find look again.
-    if (result.pages && get().activeTab === tab) {
-      textChanged();
-      if (get().query) void search(get().query);
-    }
-    urls.forEach((u) => URL.revokeObjectURL(u));
+    await Promise.all(
+      Array.from({ length: COUNT }, async () => {
+        const w = await createWorker(lang, 1, {
+          workerPath: new URL(workerPath, location.href).href,
+          workerBlobURL: false,
+          corePath,
+          langPath: new URL("/ocr", location.href).href,
+          cacheMethod: lang === "eng" ? "none" : "readOnly",
+        });
+        workers.push(w);
+        await w.setParameters(PARAMS as Partial<WorkerParams>);
+      }),
+    );
+  } catch (e) {
+    close();
+    throw e instanceof Error ? e : new Error(String(e));
   }
+  return { lang, close, all: workers.map((w) => (image, options) => w.recognize(image as unknown as ImageLike, options, { blocks: true })) };
 }

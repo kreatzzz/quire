@@ -1,3 +1,5 @@
+mod default_app;
+
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, Url};
@@ -87,11 +89,18 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        // Files opened once stay readable, so recents reopen without asking.
+        .plugin(tauri_plugin_persisted_scope::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Pending::default())
-        .invoke_handler(tauri::generate_handler![take_opened_files, restart])
+        .invoke_handler(tauri::generate_handler![
+            take_opened_files,
+            restart,
+            default_app::is_default_app,
+            default_app::make_default_app
+        ])
         .setup(|app| {
             let cwd = std::env::current_dir().unwrap_or_default();
             let args: Vec<String> = std::env::args().collect();

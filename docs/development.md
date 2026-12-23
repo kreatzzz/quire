@@ -17,12 +17,14 @@ src/engine/{pki,trust,revocation,sign,ids}.ts  certificate paths, trust lists, O
 src/signing/              digital-signing sheets, ID store, trust settings (lazy)
 src/organize/             page organizer: worker ops (engine.ts), actions, Pages panel menu, lazy sheets
 src/markup/               shapes, stamps, comment threads, XFDF, Markup menu (worker side: src/engine/markup.ts)
-src/contents/             contents from printed contents pages and headings, for files without bookmarks (lazy)
+src/contents/             contents from printed contents pages (nesting: levels.ts) and headings, for files without bookmarks (lazy)
+src/ocr/auto.ts           reads scans in the background; ocr.ts runs the recognisers, saved.ts keeps their results
 src/ocr/ src/compare/ src/speech/  OCR, document compare, read aloud (all lazy)
 fixtures/make_reading_fixtures.py  damaged scans and documents with known text and contents
 fixtures/make_fixtures.py builds sample, signed, modified and tampered PDFs (uv run)
 scripts/*-check.ts        headless engine checks (bun scripts/engine-check.ts <pdf>)
                           OCR=real bun scripts/reading-check.ts <name> also runs the real recognition
+                          (scan-book-parts and the like read a whole book and check its contents)
 ```
 
 ## Web app
@@ -33,7 +35,7 @@ Production builds register a small service worker (`src/sw.js`). It precaches th
 
 ## Desktop app
 
-`src-tauri/` wraps the same build in a native window. The installers associate `.pdf` (role Viewer), a second launch hands its files to the running window (single-instance), and macOS "Open With" events are handled. `src/native.ts` loads the Tauri APIs only inside the desktop app: native save dialogs back the existing save code, links open in the default browser, and `fetch` from that module bypasses CORS for revocation and timestamp requests. File access is limited to files the OS opened or the user chose in a dialog.
+`src-tauri/` wraps the same build in a native window. The installers associate `.pdf` (role Viewer), a second launch hands its files to the running window (single-instance), and macOS "Open With" events are handled. `src/native.ts` loads the Tauri APIs only inside the desktop app: native save dialogs back the existing save code, links open in the default browser, recents keep file paths (`tauri-plugin-persisted-scope` keeps those files readable; web view handles would ask permission every time), and `fetch` from that module bypasses CORS for revocation and timestamp requests. File access is limited to files the OS opened or the user chose in a dialog.
 
 Installers are built in CI by `.github/workflows/desktop.yml` (push a `v*` tag, or run it by hand): macOS universal `.dmg`, Windows `.msi` and NSIS `.exe`, Linux `.deb`, `.rpm` and `.AppImage` for x64 and arm64. Tagged builds are attached to a draft release, with a `latest.json` that installed copies read to find updates. To build locally you need Rust (`rustup`), and on Debian/Ubuntu:
 
@@ -45,6 +47,10 @@ bunx tauri build    # installers in src-tauri/target/release/bundle/
 ```
 
 macOS needs the Xcode command line tools; Windows needs the Visual Studio C++ build tools and WebView2 (preinstalled on Windows 11).
+
+### Default PDF app
+
+`src-tauri/src/default_app.rs` checks and sets the default: Launch Services on macOS, GIO on Linux (an AppImage gets a launcher entry in `~/.local/share/applications`). Windows allows no app to do this, so Quire registers itself under `HKCU\Software\RegisteredApplications` and opens its page in Settings. Production builds ask once, 1.5 s after launch (`src/pwa.ts`).
 
 ### Updates
 

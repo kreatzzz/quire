@@ -40,6 +40,7 @@ export interface PageLines {
 export interface FoundContents {
   nodes: OutlineNode[];
   scanned: boolean; // most pages are pictures of text, so there was little to read
+  rev?: number; // the `textRev` it was found at
 }
 
 export interface DocInfo {

@@ -22,7 +22,7 @@ export function markupCommands(): Command[] {
     })),
     { id: "xfdf-export", title: "Export comments (XFDF)…", group: "File", needsDoc: true, run: () => void exportXFDF() },
     { id: "xfdf-import", title: "Import comments (XFDF)…", group: "File", needsDoc: true, run: importXFDF },
-    { id: "ocr", title: "Recognize text…", group: "Edit", needsDoc: true, run: () => setUI({ ocr: "page" }) },
+    { id: "ocr", title: "Text recognition…", group: "Edit", run: () => setUI({ ocr: true }) },
     { id: "compare", title: "Compare with…", group: "File", needsDoc: true, run: () => void import("../compare/run").then((m) => m.compareWith()) },
     {
       id: "read-aloud",

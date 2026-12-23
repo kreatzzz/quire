@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { closeDocument, currentRecent, cycleTab, deleteAnnot, openFile, pickFile, present, print, redo, reopenClosedTab, save, stepHit, stopPresenting, toggleFullscreen, undo } from "./actions";
 import { patchRecent } from "./recents";
-import { onOpenFiles } from "./native";
+import { isNative, onOpenFiles } from "./native";
 import { get, set, subscribe, tabState, useStore, viewer } from "./store";
 import { AppSheetHost } from "./ui/AppSheetHost";
 import { SigningHost } from "./signing/SigningHost";
@@ -205,7 +205,7 @@ export function App() {
     });
     // Desktop app: the same, for files the OS hands to the native shell.
     return onOpenFiles(async (files) => {
-      for (const f of files) await openFile(f, f.name);
+      for (const { file, ref } of files) await openFile(file, file.name, ref);
     });
   }, []);
 
@@ -231,7 +231,7 @@ export function App() {
       if (!dt) return;
       // Keep a handle when the browser offers one, so recents can reopen the file.
       // Handles must be asked for during the event; each file opens in its own tab.
-      const drops = [...dt.files].map((f, i) => ({ f, handle: (dt.items[i] as Item | undefined)?.getAsFileSystemHandle?.() }));
+      const drops = [...dt.files].map((f, i) => ({ f, handle: isNative ? undefined : (dt.items[i] as Item | undefined)?.getAsFileSystemHandle?.() }));
       void (async () => {
         for (const { f, handle } of drops) {
           const h = await handle?.catch(() => null);

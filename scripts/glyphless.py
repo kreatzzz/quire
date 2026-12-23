@@ -3,18 +3,26 @@
 # ///
 """Prints the two constants behind recognised text: GLYPHLESS and TO_GLYPH_1 in src/engine/markup.ts.
 
-One empty glyph, half an em wide. Text recognition only needs widths and a character map.
+One glyph, a box half an em wide. It is only ever drawn invisibly, but it has to have a shape:
+MuPDF leaves empty glyphs out of display lists.
 uv run scripts/glyphless.py
 """
 import base64, io, zlib
 from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_l_y_f import Glyph
 
+pen = TTGlyphPen(None)
+pen.moveTo((0, -207))
+for corner in [(0, 718), (500, 718), (500, -207)]:
+    pen.lineTo(corner)
+pen.closePath()
+
 f = FontBuilder(1000, isTTF=True)
-f.setupGlyphOrder([".notdef", "blank"])
-f.setupCharacterMap({0x20: "blank"})
-f.setupGlyf({".notdef": Glyph(), "blank": Glyph()})
-f.setupHorizontalMetrics({".notdef": (500, 0), "blank": (500, 0)})
+f.setupGlyphOrder([".notdef", "box"])
+f.setupCharacterMap({0x20: "box"})
+f.setupGlyf({".notdef": Glyph(), "box": pen.glyph()})
+f.setupHorizontalMetrics({".notdef": (500, 0), "box": (500, 0)})
 f.setupHorizontalHeader(ascent=900, descent=-250)
 f.setupOS2(sTypoAscender=900, sTypoDescender=-250, usWinAscent=900, usWinDescent=250)
 f.setupPost(keepGlyphNames=False)

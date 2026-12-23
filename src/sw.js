@@ -1,6 +1,6 @@
 // Quire's service worker. vite.config.ts fills in VERSION and ASSETS at build time.
 // It precaches the app shell and the MuPDF wasm so Quire opens offline.
-// Only app files (and trust lists, on first use) are cached: documents never pass through here.
+// Only app files (and trust lists and text recognition, on first use) are cached: documents never pass through here.
 const VERSION = "__QUIRE_VERSION__";
 const ASSETS = __QUIRE_ASSETS__;
 const CACHE = `quire-${VERSION}`;
@@ -32,8 +32,8 @@ self.addEventListener("fetch", (e) => {
   // Navigations (including file-handler launches) get the cached shell.
   const key = req.mode === "navigate" ? "/" : PATHS.has(url.pathname) ? url.pathname : null;
   if (key) return e.respondWith(caches.match(key, { cacheName: CACHE }).then((hit) => hit ?? fetch(req)));
-  // Trust lists are big and only needed for signed PDFs: cache them on first use.
-  if (url.pathname.startsWith("/trust/")) e.respondWith(cacheOnUse(req));
+  // Trust lists and text recognition are big and not always needed: cache them on first use.
+  if (/^\/(trust|ocr)\/|^\/assets\/(tesseract-core|worker\.min)/.test(url.pathname)) e.respondWith(cacheOnUse(req));
 });
 
 async function cacheOnUse(req) {

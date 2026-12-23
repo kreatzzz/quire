@@ -3,7 +3,8 @@ import { markOpen } from "./perf";
 import type { OpenResult, Point, Quad, Rect, RGB } from "./engine/types";
 import { putFavorite, type Favorite } from "./favorites";
 import { refreshAfterHistory } from "./organize/actions";
-import { fileFromHandle, getRecent, patchRecent, putRecent, recentKey, type Recent } from "./recents";
+import { isNative, pickFiles } from "./native";
+import { fileFromHandle, getRecent, patchRecent, putRecent, recentKey, type FileRef, type Recent } from "./recents";
 import { verifyOptions } from "./signing/trustPrefs";
 import { bumpPages, dropSnapshot, get, set, setFor, swapTab, tabState, textChanged, toast, viewer } from "./store";
 
@@ -12,7 +13,7 @@ interface TabFile {
   original: ArrayBuffer | null; // the bytes as opened, for signed revisions
   key: string; // recents key, known from the start so a second open focuses this tab
   recent: string | null; // set once the file is in recents
-  handle?: FileSystemFileHandle;
+  handle?: FileRef;
 }
 const files = new Map<number, TabFile>();
 let nextTab = 1;
@@ -30,6 +31,7 @@ const TRUST_KEY = "quire:trusted";
 export const trustedCerts = (): string[] => JSON.parse(localStorage.getItem(TRUST_KEY) ?? "[]");
 
 const activeFile = () => files.get(get().activeTab ?? -1);
+export const documentBytes = () => activeFile()?.original ?? null;
 export const tabRecent = (id: number) => files.get(id)?.recent ?? null;
 
 function reset(name: string) {
@@ -62,7 +64,7 @@ async function finishOpen(res: OpenResult, id = get().activeTab ?? 0) {
 }
 
 // Opens into a new tab, or shows the tab that already has this file.
-export async function openFile(file: File | Blob, name = (file as File).name ?? "Untitled.pdf", handle?: FileSystemFileHandle) {
+export async function openFile(file: File | Blob, name = (file as File).name ?? "Untitled.pdf", handle?: FileRef) {
   const key = recentKey(name, file.size);
   const dup = get().tabs.find((t) => files.get(t.id)?.key === key);
   if (dup) {
@@ -97,7 +99,7 @@ export async function openFile(file: File | Blob, name = (file as File).name ?? 
 }
 
 // Record the file in recents and, like Sumatra, reopen it where you left off.
-async function remember(id: number, name: string, size: number, handle?: FileSystemFileHandle) {
+async function remember(id: number, name: string, size: number, handle?: FileRef) {
   const key = recentKey(name, size);
   const prev = await getRecent(key);
   const info = tabState(id)?.info;
@@ -140,6 +142,8 @@ export async function openRecent(r: Recent, fallback: () => void) {
   try {
     const file = await fileFromHandle(r.handle);
     if (file) return await openFile(file, r.name, r.handle);
+    toast(`Choose “${r.name}” once more. Quire will remember where it is.`);
+    fallback();
   } catch {
     toast(`Couldn't find “${r.name}”. It may have moved.`, "warn");
   }
@@ -148,6 +152,10 @@ export async function openRecent(r: Recent, fallback: () => void) {
 type Picker = (o: object) => Promise<FileSystemFileHandle[]>;
 // Prefer the file system picker: it gives a handle, so recents can reopen the file.
 export async function pickFile(fallback: () => void) {
+  if (isNative) {
+    for (const { file, ref } of await pickFiles()) await openFile(file, file.name, ref);
+    return;
+  }
   const pick = (window as unknown as { showOpenFilePicker?: Picker }).showOpenFilePicker;
   if (!pick) return fallback();
   try {
@@ -370,7 +378,8 @@ export async function closeRevision() {
 // ---------- search ----------
 
 let searchToken = 0;
-export async function search(query: string) {
+// `jump`: scroll to the first match.
+export async function search(query: string, jump = true) {
   const token = ++searchToken;
   set({ query, hits: [], hit: 0, searching: !!query });
   const info = get().info;
@@ -382,7 +391,7 @@ export async function search(query: string) {
     if (hits.length) {
       const first = get().hits.length === 0;
       set((s) => ({ hits: [...s.hits, ...hits] }));
-      if (first) viewer.scrollTo(hits[0].page, hits[0].quads[0][1] - 80);
+      if (first && jump) viewer.scrollTo(hits[0].page, hits[0].quads[0][1] - 80);
     }
     // Note whether some pages are only pictures, so the Find panel can say what it missed.
     if (get().scans === null) {

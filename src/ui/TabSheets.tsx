@@ -3,6 +3,7 @@ import { addFavorite, closeTab, save } from "../actions";
 import { set, tabState, useStore } from "../store";
 
 const UpdatesSheet = lazy(() => import("./UpdatesSheet"));
+const DefaultAppPrompt = lazy(() => import("./DefaultAppPrompt"));
 
 export const close = () => set({ sheet: null });
 
@@ -94,10 +95,10 @@ export function TabSheets() {
   const sheet = useStore((s) => s.sheet);
   if (sheet?.kind === "close") return <CloseSheet key={sheet.tab} tab={sheet.tab} />;
   if (sheet?.kind === "favorite") return <FavoriteSheet />;
-  if (sheet?.kind === "updates")
+  if (sheet?.kind === "updates" || sheet?.kind === "default-app")
     return (
       <Suspense fallback={null}>
-        <UpdatesSheet />
+        {sheet.kind === "updates" ? <UpdatesSheet /> : <DefaultAppPrompt />}
       </Suspense>
     );
   return null;

@@ -18,6 +18,18 @@ export async function readFile(path: string): Promise<File> {
   return new File([bytes], baseName(path), { type: "application/pdf" });
 }
 
+export interface OpenedFile {
+  file: File;
+  ref: { path: string };
+}
+const readAll = (paths: string[]): Promise<OpenedFile[]> => Promise.all(paths.map(async (path) => ({ file: await readFile(path), ref: { path } })));
+
+// Native open dialog. The files stay readable in later sessions (tauri-plugin-persisted-scope).
+export async function pickFiles(): Promise<OpenedFile[]> {
+  const { dialog } = await tauri();
+  return readAll((await dialog.open({ multiple: true, filters: [{ name: "PDF", extensions: ["pdf"] }] })) ?? []);
+}
+
 // Native save dialog. Resolves false when cancelled.
 export async function saveFile(data: Uint8Array | Blob, suggestedName: string): Promise<boolean> {
   const { fs, dialog } = await tauri();
@@ -36,14 +48,14 @@ export async function fetch(input: string | URL | Request, init?: RequestInit): 
 
 // Files the OS asks us to open: at launch, from a second launch, or macOS "Open With".
 // The Rust side queues their paths and pings us; we drain the queue on each ping.
-export function onOpenFiles(cb: (files: File[]) => void): () => void {
+export function onOpenFiles(cb: (files: OpenedFile[]) => void): () => void {
   if (!isNative) return () => {};
   let stop: (() => void) | null = null;
   let cancelled = false;
   void tauri().then(async ({ core, event }) => {
     const drain = async () => {
       const paths = await core.invoke<string[]>("take_opened_files");
-      if (paths.length) cb(await Promise.all(paths.map(readFile)));
+      if (paths.length) cb(await readAll(paths));
     };
     const unlisten = await event.listen("open-files", () => void drain());
     if (cancelled) return unlisten();

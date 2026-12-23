@@ -1,6 +1,6 @@
 // Sumatra-style favorites: named pages in files, kept in IndexedDB beside recents.
 import { useEffect, useState } from "react";
-import { tx } from "./recents";
+import { tx, type FileRef } from "./recents";
 
 export interface Favorite {
   id: string; // `${file}#${page}`: one favorite per page of a file
@@ -10,7 +10,7 @@ export interface Favorite {
   label: string; // page label
   title: string; // optional name; empty shows the page label
   createdAt: number;
-  handle?: FileSystemFileHandle; // reopens the file even after it leaves recents
+  handle?: FileRef; // reopens the file even after it leaves recents
 }
 
 const STORE = "favorites";

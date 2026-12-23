@@ -2,6 +2,8 @@
 // printed contents page if there is one, otherwise from its headings. Pure functions over
 // text lines, so the headless checks run them too. When unsure, they return nothing.
 import type { OutlineNode, PageLines, Rect, TextLine } from "../engine/types";
+import { bare, capitals, levels, OUTSIDE, PART_LABEL } from "./levels";
+import { CONTENTS as TITLE } from "./title";
 
 interface Entry {
   title: string;
@@ -45,14 +47,16 @@ function depth(title: string): number {
 
 // ---------- printed contents page ----------
 
-const TITLE = /^(table of contents?|contents?|brief contents|inhalt(sverzeichnis)?|sommaire|table des matières|índice|contenido|indice|sommario|sumário|inhoud(sopgave)?|spis treści|содержание|оглавление|зміст|目录|目錄|目次|차례|목차|içindekiler|mục lục|विषय[- ]?सूची|المحتويات|فهرس)$/iu;
 const OTHER_LIST = /^(list of )?(figures|tables|illustrations|abbreviations|acronyms|exhibits|abbildungsverzeichnis|tabellenverzeichnis)\b/i;
 const LEADER = /\s*(?:[.·•…_‥]\s?){3,}.*$/u;
-const NUMBER = /^(?:(.*?)[\s.·•…_‥]+)?((?:[A-Z\d]{1,2}[-–])?\d{1,4}|[ivxl]{1,7})$/u;
+const NUMBER = /^(?:(.*?)[\s.·•…_‥]+)?((?:[A-Z\d]{1,2}[-–])?\d{1,4}|[ivxl]{1,7})[.,;:'’]?$/u;
+// Digits misread as letters: "Il" for 11, "1O" for 10. Trusted only in the column of numbers.
+const MISREAD = /^(.*\S)\s+([\dIlO|S]{1,4})[.,;:'’]?$/u;
+const digits = (t: string) => t.replace(/[Il|]/g, "1").replace(/O/g, "0").replace(/S/g, "5");
 
 export interface Row {
   title: string;
-  printed: string;
+  printed: string; // empty when it has no page number
   x: number;
   y: number;
   top: number;
@@ -94,46 +98,82 @@ function contentsRows(p: PageLines, page: number, first: boolean): Row[] {
 }
 
 function columnRows(p: PageLines, page: number, first: boolean): Row[] {
-  const rows = rowsOf(p.lines);
-  const heading = rows.findIndex((r) => TITLE.test(r.map((l) => l.t).join(" ").replace(/[:.]$/, "")));
+  const all = rowsOf(p.lines);
+  const words = (r: TextLine[]) => r.map((l) => l.t).join(" ");
+  const heading = all.findIndex((r) => TITLE.test(words(r).replace(/[:.]$/, "")));
   if (first && heading < 0 && !p.lines.some((l) => LEADER.test(l.t))) return [];
-  const matched: (Row & { right: number; dots: boolean; at: number })[] = [];
   const body: TextLine[][] = [];
-  for (const r of rows.slice(heading + 1)) {
-    const text = r.map((l) => l.t).join(" ");
-    if (OTHER_LIST.test(text) && !NUMBER.test(text)) break;
-    body.push(r);
+  const matched = new Map<number, { title: string; printed: string; right: number; dots: boolean; sure: boolean }>();
+  for (const r of all.slice(heading + 1)) {
+    const text = words(r);
     const m = NUMBER.exec(text);
-    if (!m || TITLE.test(m[1] ?? "")) continue; // "Contents ix" is the page's own header
-    const dots = LEADER.test(m[1] ?? "") || /[.·…_‥]{3}/.test(text);
-    matched.push({ title: (m[1] ?? "").replace(LEADER, "").trim(), printed: m[2], x: r[0].x0, y: r[0].y, top: r[0].top, mid: r[0].top + r[0].size * 0.6, page, right: r.at(-1)!.x1, dots, at: body.length - 1 });
+    if (OTHER_LIST.test(text) && !m) break;
+    if (m && TITLE.test(m[1] ?? "")) continue; // "Contents ix" is the page's own header
+    body.push(r);
+    const odd = m ? null : MISREAD.exec(text);
+    if (!m && !odd) continue;
+    const title = (m?.[1] ?? odd?.[1] ?? "").replace(LEADER, "").trim();
+    matched.set(body.length - 1, { title, printed: m?.[2] ?? digits(odd![2]), right: r.at(-1)!.x1, dots: LEADER.test(m?.[1] ?? "") || /[.·…_‥]{3}/.test(text), sure: !!m });
   }
   // Page numbers line up on the right, or follow a numbered title directly.
-  const edge = mode(matched.map((m) => [Math.round(m.right / 4), 1]));
-  const kept = matched.filter((m) => edge && (near(m.right / 4, edge[0], 1.6) || depth(m.title) > 0));
+  const edge = mode([...matched.values()].filter((m) => m.sure).map((m) => [Math.round(m.right / 4), 1]));
+  if (!edge) return [];
+  for (const [k, m] of matched) if (!near(m.right / 4, edge[0], 1.6) && !(m.sure && depth(m.title) > 0)) matched.delete(k);
+
+  const start = Math.min(...body.map((b) => b[0].x0));
+  const usual = middle([...matched.keys()].map((k) => [body[k][0].size, 1]));
   const out: Row[] = [];
   let used = 0;
-  let last = -1;
-  for (const m of kept) {
-    // A long title wraps: only its last line has the number.
-    let { title, x, top } = m;
-    for (let k = m.at - 1; k > last; k--) {
-      const r = body[k];
-      const above = body[k + 1][0];
-      const start = Math.min(...body.map((b) => b[0].x0));
-      const wide = r.at(-1)!.x1 - start > (m.right - start) * 0.6;
-      if (!wide || above.y - r[0].y > above.size * 1.7) break;
-      title = `${r.map((l) => l.t).join(" ")} ${title}`;
-      [x, top] = [r[0].x0, r[0].top];
-      used++;
+  // Lines without a number wait here until it is clear what they are.
+  let label: TextLine[] | null = null;
+  let wrapped: TextLine[][] = [];
+  const add = (r: TextLine[], title: string, printed: string) => {
+    const head = label ?? wrapped[0] ?? r;
+    title = [...wrapped.map(words), title].join(" ").trim();
+    if (label) title = `${words(label).replace(/\s*[.:–—-]$/, "")}: ${title}`;
+    used += 1 + wrapped.length + (label ? 1 : 0);
+    // A centred label or title says nothing with its left edge; take the title's own.
+    out.push({ title, printed, x: (wrapped[0] ?? r)[0].x0, y: r[0].y, top: head[0].top, mid: r[0].top + r[0].size * 0.6, page });
+    [label, wrapped] = [null, []];
+  };
+  body.forEach((r, k) => {
+    const m = matched.get(k);
+    if (m) {
+      if (!/\p{L}{2}/u.test(m.title) && !label && !wrapped.length) return void (m.title || used++);
+      return add(r, m.title, m.printed);
     }
-    last = m.at;
-    used++;
-    if (/\p{L}{2}/u.test(title) && title.length <= MAX_TITLE) out.push({ title, printed: m.printed, x, y: m.y, top, mid: m.mid, page });
-  }
+    const text = words(r);
+    if (PART_LABEL.test(text)) return void ([label, wrapped] = [r, []]);
+    if (!/\p{L}{2}/u.test(text) || text.length > MAX_TITLE) return void ([label, wrapped] = [null, []]);
+    const next = body[k + 1];
+    const close = !!next && next[0].y - r[0].y < r[0].size * 1.75;
+    const right = matched.get(k + 1)?.right ?? edge[0] * 4;
+    // A long title wraps: only its last line has the number.
+    const wide = r.at(-1)!.x1 - start > (right - start) * 0.6;
+    if (wide && close && depth(words(next)) < 0 && !PART_LABEL.test(words(next)) && !(capitals(text) && !capitals(words(next)))) return void wrapped.push(r);
+    // A part's title: under its label, in capitals, larger, or set in from both sides.
+    const centred = near((r[0].x0 + r.at(-1)!.x1) / 2, (start + right) / 2, 14) && r[0].x0 > start + 20;
+    if (label || capitals(text) || r[0].size > usual * 1.15 || centred) return add(r, text, "");
+    wrapped = [];
+  });
+  const rows = out.filter((r) => /\p{L}{2}/u.test(r.title) && r.title.length <= MAX_TITLE);
+  // Loose lines at the end belong to whatever follows the contents.
+  while (rows.length && !rows.at(-1)!.printed) rows.pop();
+  const kept = [...matched.values()];
   const dotted = kept.filter((m) => m.dots).length > kept.length / 2;
   const enough = heading >= 0 ? 0.4 : dotted || !first ? 0.6 : 2;
-  return used >= body.length * enough ? out : [];
+  return used >= body.length * enough ? rows : [];
+}
+
+// The places of the longest run of numbers that never falls. What is left out was misread.
+function rising(list: number[]): Set<number> {
+  const best = list.map(() => ({ length: 1, from: -1 }));
+  list.forEach((v, i) => {
+    for (let j = 0; j < i; j++) if (list[j] <= v && best[j].length + 1 > best[i].length) best[i] = { length: best[j].length + 1, from: j };
+  });
+  const out = new Set<number>();
+  for (let i = best.reduce((a, b, k) => (b.length > best[a].length ? k : a), 0); i >= 0 && list.length; i = best[i].from) out.add(i);
+  return out;
 }
 
 // The rows of the printed contents, over as many pages as it runs. Empty when there is none.
@@ -144,12 +184,13 @@ export function printedContents(pages: PageLines[]): Row[] {
     if (!rows.length) continue;
     for (let k = i + 1; k < pages.length; k++) {
       const more = contentsRows(pages[k], k, false);
-      if (!more.length || rank(more[0].printed) < rank(rows.at(-1)!.printed)) break;
+      const from = more.find((r) => r.printed);
+      if (!from || rank(from.printed) < rank(rows.findLast((r) => r.printed)!.printed)) break;
       rows = rows.concat(more);
     }
     rows = rows.filter((r) => !/^(figure|fig\.|table|exhibit)\s+[\dA-Z]/i.test(r.title));
-    const falls = rows.filter((r, k) => k > 0 && rank(r.printed) < rank(rows[k - 1].printed)).length;
-    if (rows.length >= MIN_ENTRIES && falls <= rows.length * 0.1) return rows;
+    const ranks = rows.filter((r) => r.printed).map((r) => rank(r.printed));
+    if (ranks.length >= MIN_ENTRIES && rising(ranks).size >= ranks.length * 0.85) return rows;
   }
   return [];
 }
@@ -173,15 +214,17 @@ function linkAt(links: PageLink[], page: number, x: number, y: number): PageLink
 export function resolveContents(rows: Row[], pages: PageLines[], links: PageLink[], labels: string[]): OutlineNode[] {
   const own = new Set(rows.map((r) => r.page));
   const after = Math.max(...own);
+  // A heading in the text may or may not repeat the number or label its entry has.
+  const names = rows.map((r) => [...new Set([key(r.title), key(bare(r.title))])].filter((k) => k.length > 1));
   // Where each title appears as a line of its own.
-  const wanted = new Set(rows.map((r) => key(r.title)));
-  const seen = new Map<string, { page: number; y: number }[]>();
+  const wanted = new Set(names.flat());
+  const seen = new Map<string, Place[]>();
   const offsets: [number, number][] = [];
   const printedAs = new Map<string, number>();
   pages.forEach((p, i) => {
     for (const l of p.lines) {
       const k = key(l.t);
-      if (!own.has(i) && wanted.has(k)) seen.set(k, [...(seen.get(k) ?? []), { page: i, y: l.top }]);
+      if (!own.has(i) && wanted.has(k)) seen.set(k, [...(seen.get(k) ?? []), { page: i, y: l.top, size: l.size }]);
       if (l.y > p.height * 0.11 && l.y < p.height * 0.89) continue;
       const n = /^(?:page\s+)?[-–—\s]*((?:[A-Z\d]{1,2}[-–])?\d{1,4}|[ivxl]{1,7})[-–—\s]*$/i.exec(l.t) ?? /^(\d{1,4})\s+\p{L}/u.exec(l.t) ?? /\p{L}\D*\s(\d{1,4})$/u.exec(l.t);
       if (!n) continue;
@@ -189,8 +232,10 @@ export function resolveContents(rows: Row[], pages: PageLines[], links: PageLink
       else printedAs.set(n[1], printedAs.get(n[1]) ?? i);
     }
   });
-  const places = (r: Row) => seen.get(key(r.title)) ?? [];
-  for (const r of rows) if (/^\d+$/.test(r.printed)) for (const at of places(r)) offsets.push([at.page - Number(r.printed), 1]);
+  const places = (r: number) => names[r].flatMap((k) => seen.get(k) ?? []);
+  rows.forEach((r, k) => {
+    if (/^\d+$/.test(r.printed)) for (const at of places(k)) offsets.push([at.page - Number(r.printed), 1]);
+  });
   // Ways to turn a printed number into a page. Page labels are sometimes wrong and printed
   // numbers sometimes missing, so use the way that leads to the most titles.
   const label = new Map(labels.map((l, i) => [l, i]));
@@ -199,34 +244,58 @@ export function resolveContents(rows: Row[], pages: PageLines[], links: PageLink
     (n: string) => (offset && offset[1] > 1 && /^\d+$/.test(n) ? Number(n) + offset[0] : printedAs.get(n)),
     (n: string) => label.get(n),
     (n: string) => printedAs.get(n),
-  ].map((find) => ({ find, right: rows.filter((r) => places(r).some((s) => s.page === find(r.printed))).length }));
+  ].map((find) => ({ find, right: rows.filter((r, k) => places(k).some((s) => s.page === find(r.printed))).length }));
   const { find } = ways.reduce((a, b) => (b.right > a.right ? b : a));
 
-  let sure = 0;
-  const entries: Entry[] = [];
-  const indents: number[] = [];
-  for (const r of rows) if (!indents.some((x) => near(x, r.x, 6))) indents.push(r.x);
-  indents.sort((a, b) => a - b);
-  const numbered = rows.filter((r) => depth(r.title) >= 0).length > rows.length * 0.6;
-  for (const r of rows) {
+  // The heading a row leads to, on one of these pages: the largest line with its words. A
+  // running header has them too, but small. A long title wraps, and scans are misread a little.
+  const titleOn = (r: number, from: number, to: number, alike: boolean): Place | undefined => {
+    let best = places(r).filter((s) => s.page >= from && s.page <= to);
+    if (!best.length && alike)
+      for (let page = Math.max(0, from); page <= Math.min(to, pages.length - 1); page++)
+        for (const l of own.has(page) ? [] : pages[page].lines) if (l.t.length > 5 && names[r].some((k) => k.length > 5 && similar(key(l.t), k))) best.push({ page, y: l.top, size: l.size });
+    return best.reduce<Place | undefined>((a, b) => (a && a.size >= b.size ? a : b), undefined);
+  };
+
+  const at = rows.map((r) => {
     const link = linkAt(links, r.page, r.x, r.mid);
-    const at = link?.to ?? find(r.printed);
-    const k = key(r.title);
-    let hit = at === undefined ? places(r).find((s) => s.page > after) : places(r).find((s) => near(s.page, at, link ? 0 : 1));
-    // A title that wraps on its page, or that was misread slightly.
-    if (!hit && at !== undefined && k.length > 5) {
-      const l = pages[at]?.lines.find((l) => l.t.length > 5 && similar(key(l.t), k));
-      if (l) hit = { page: at, y: l.top };
+    const page = link?.to ?? (r.printed ? find(r.printed) : undefined);
+    return { link, page: page !== undefined && page >= 0 && page < pages.length ? page : undefined };
+  });
+  // Pages never go back. One that does was misread, so look for its title between its neighbours.
+  const known = at.flatMap((a, k) => (a.page === undefined ? [] : [k]));
+  const fine = new Set([...rising(known.map((k) => at[k].page!))].map((i) => known[i]));
+  let sure = 0;
+  let checked = 0;
+  const shape = levels(rows.map((r) => ({ title: r.title, x: r.x, loose: !r.printed })));
+  const entries: Entry[] = rows.map((_, k) => {
+    const { link, page } = at[k];
+    let place: Place | undefined;
+    let landed = fine.has(k) ? page : undefined;
+    if (landed !== undefined) {
+      place = titleOn(k, landed, landed, true) ?? (link ? undefined : titleOn(k, landed - 1, landed + 1, false));
+      if (pages[landed].lines.length) checked++;
+      if (place || link) sure++;
+    } else {
+      const before = known.findLast((i) => i < k && fine.has(i));
+      const next = known.find((i) => i > k && fine.has(i));
+      const [from, to] = [before === undefined ? after + 1 : at[before].page!, next === undefined ? pages.length - 1 : at[next].page!];
+      place = titleOn(k, from, to, true);
+      if (place) sure++;
+      // A part without a page number starts where its first chapter does.
+      if (place || (!rows[k].printed && next !== undefined)) checked++, (landed = to);
     }
-    const page = hit?.page ?? at;
-    if (page === undefined || page < 0 || page >= pages.length) continue;
-    if (hit || link) sure++;
-    const byIndent = indents.findIndex((x) => near(x, r.x, 6));
-    const level = Math.min(indents.length > 1 ? byIndent : numbered ? Math.max(0, depth(r.title)) : 0, 4);
-    entries.push({ title: r.title, page, y: hit?.y ?? link?.toY, level });
-  }
-  const good = entries.length >= MIN_ENTRIES && entries.length >= rows.length * 0.7 && sure >= entries.length * 0.4;
+    return { title: shape[k].title, page: place?.page ?? landed ?? -1, y: place?.y ?? link?.toY, level: shape[k].level };
+  });
+  const placed = entries.filter((e) => e.page >= 0).length;
+  // While a scan is still being read, most pages can't confirm their titles yet.
+  const good = placed >= MIN_ENTRIES && placed >= rows.length * 0.7 && sure >= checked * 0.4 && (checked >= MIN_ENTRIES || (offset?.[1] ?? 0) > 2);
   return good ? tree(entries) : [];
+}
+interface Place {
+  page: number;
+  y: number;
+  size: number;
 }
 
 // A contents page made of links with no page numbers, as web pages printed to PDF have.
@@ -265,7 +334,9 @@ interface Heading extends TextLine {
   page: number;
   style: string;
   depth: number;
+  part?: boolean; // named a part of the book
 }
+const isLabel = (t: string) => PART_LABEL.test(t) || /^(chapter|kapitel|chapitre|capítulo|capitolo|глава)\s+\S{1,8}$/iu.test(t);
 
 // The size half the text is smaller than.
 function middle(chars: [number, number][]): number {
@@ -352,12 +423,21 @@ export function headings(pages: PageLines[]): OutlineNode[] {
     });
   });
 
-  const good = found.filter(isTitle);
+  // "PART ONE" or "CHAPTER 3" above a title is that title's label, not an entry of its own.
+  for (let k = found.length - 2; k >= 0; k--) {
+    const [l, h] = [found[k], found[k + 1]];
+    if (!isLabel(l.t) || l.page !== h.page || h.y - l.y > h.size * 4 || h.y < l.y || isLabel(h.t)) continue;
+    found.splice(k, 2, { ...h, t: `${l.t.replace(/\s*[.:–—-]$/, "")}: ${h.t}`, top: l.top, part: PART_LABEL.test(l.t) });
+  }
+  // A cover or title page names the book, not a chapter.
+  const cover = pages.length > 10 && pages[0].lines.length < 8;
+  const counted = found.filter((h) => !(cover && h.page === 0) && /\p{L}/u.test(h.t)); // not a lone chapter number
+  const good = counted.filter(isTitle);
   // Drop styles used for running text, tables or lead-ins rather than headings.
   const styles = new Map<string, Heading[]>();
   for (const h of good) styles.set(h.style, [...(styles.get(h.style) ?? []), h]);
   for (const [s, list] of styles) {
-    const tried = found.filter((h) => h.style === s).length;
+    const tried = counted.filter((h) => h.style === s).length;
     if (list.length > pages.length * 5 || list.length < tried * 0.6 || list.reduce((n, h) => n + h.t.length, 0) > total * 0.12) styles.delete(s);
   }
   // Styles seen only on the first page belong to its title and cover.
@@ -379,5 +459,10 @@ export function headings(pages: PageLines[]): OutlineNode[] {
       return [s, deep?.[0] ?? Math.min(k, 3)];
     }),
   );
-  return tree(kept.map((h) => ({ title: h.t, page: h.page, y: h.top, level: numbered && h.depth >= 0 ? h.depth : level.get(h.style)! })));
+  const levelOf = (h: Heading) => (numbered && h.depth >= 0 ? h.depth : level.get(h.style)!);
+  // In a book with parts, chapters sit one level in, and a glossary or index beside the parts.
+  const parts = kept.some((h) => h.part);
+  const outer = (h: Heading) => h.part || OUTSIDE.test(h.t);
+  const inner = Math.min(...kept.filter((h) => !outer(h)).map(levelOf));
+  return tree(kept.map((h) => ({ title: h.t, page: h.page, y: h.top, level: !parts ? levelOf(h) : outer(h) ? 0 : levelOf(h) - inner + 1 })));
 }

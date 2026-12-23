@@ -10,7 +10,8 @@ Quire is built on these projects. Their own licences apply to them.
 | [Tauri](https://tauri.app) | Desktop app | Apache-2.0 or MIT |
 | [Lucide](https://lucide.dev) | Icons | ISC |
 | [Inter](https://rsms.me/inter/) | Typeface | OFL-1.1 |
-| [Tesseract.js](https://github.com/naptha/tesseract.js) | Text recognition, downloaded on first use | Apache-2.0 |
+| [Tesseract.js](https://github.com/naptha/tesseract.js) and its [core](https://github.com/naptha/tesseract.js-core) | Text recognition | Apache-2.0 |
+| [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) (English, `public/ocr/`) | Text recognition model | Apache-2.0 |
 
 MuPDF's licence is why Quire is AGPL-3.0: anyone who distributes Quire, or a changed version of it, must offer the source under the same terms.
 

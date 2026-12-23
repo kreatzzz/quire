@@ -54,7 +54,7 @@ function adopt(s: Structure, opts: { map?: number[]; focus?: number; selection?:
 // Undo and redo call this: the step may have been a page edit.
 export async function refreshAfterHistory() {
   if (!get().info) return;
-  textChanged(); // the step may have been recognised text
+  textChanged(); // the step may have changed what the pages say
   try {
     adopt(await engine.refreshInfo());
   } catch {

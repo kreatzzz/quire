@@ -77,8 +77,8 @@ export function EmptyState({ onOpen, error }: { onOpen: () => void; error: strin
 
   const favorites = useFavorites();
   const newer = useUpdates().version !== null;
-  // Last session's tabs come back only where file handles survive (Chromium).
-  const [session, setSession] = useState(() => ("showOpenFilePicker" in window ? lastSession() : null));
+  // Last session's tabs come back only where files can be reached again (Chromium, the desktop app).
+  const [session, setSession] = useState(() => (isNative || "showOpenFilePicker" in window ? lastSession() : null));
   const hasRecents = !!recents?.length || !!favorites?.length;
 
   return (

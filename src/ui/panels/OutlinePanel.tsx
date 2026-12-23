@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { engine } from "../../engine/client";
 import type { OutlineNode } from "../../engine/types";
-import { RecognizeOffer } from "../../ocr/Offer";
+import { RecognizeOffer, useReading } from "../../ocr/Offer";
 import { get, set, useStore, viewer } from "../../store";
 import { PanelHeader } from "./PanelHeader";
 
@@ -82,7 +82,7 @@ function useFound(needed: boolean) {
   const found = useStore((s) => s.found);
   const rev = useStore((s) => s.textRev);
   const info = useStore((s) => s.info);
-  const wanted = needed && !found;
+  const wanted = needed && found?.rev !== rev;
   useEffect(() => {
     if (!wanted || !info) return;
     const tab = get().activeTab;
@@ -98,7 +98,12 @@ function useFound(needed: boolean) {
         }),
       )
       .catch(() => ({ nodes: [], scanned: false })) // not a PDF, or damaged text
-      .then((f) => f && live() && set({ found: f }));
+      .then((f) => {
+        if (!f || !live()) return;
+        // While a scan is being read, a look that finds nothing yet doesn't replace a list.
+        const before = get().found;
+        set({ found: { ...(f.nodes.length || !before ? f : before), rev } });
+      });
     return () => {
       stopped = true;
     };
@@ -116,19 +121,20 @@ export function OutlinePanel() {
   const found = useFound(open && !own.length);
   const outline = own.length ? own : (found?.nodes ?? NONE);
   const active = useActive(outline);
+  const reading = useReading();
   return (
     <div className="flex h-full flex-col">
       <PanelHeader title="Contents" />
       {outline.length ? (
         <>
-          {own.length ? null : <p className={quiet}>This document has no bookmarks. These were found in its text.</p>}
+          {own.length ? null : <p className={quiet}>This document has no bookmarks. These were found in its text.{reading ? ` ${reading}` : ""}</p>}
           <ul className="scroll-quiet flex-1 overflow-y-auto px-2 pb-4">
             {outline.map((n, i) => (
               <Node key={i} node={n} depth={0} active={active} />
             ))}
           </ul>
         </>
-      ) : found?.scanned ? (
+      ) : found?.scanned || reading ? (
         <RecognizeOffer>The pages are pictures of text, so there are no headings to list yet.</RecognizeOffer>
       ) : (
         <p className={quiet} role="status">

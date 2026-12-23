@@ -4,6 +4,13 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+- Scanned documents are read by themselves, in the background, starting with the page you are on and the contents pages. Several pages are read at once with a faster model, so a book takes a fraction of the time, and each scan is read only once.
+- Text recognition comes with Quire: English needs no download. Other languages download once, when you choose them under **Text recognition…**.
+- Reading a scan no longer marks the document as edited or adds to Undo. Saving a copy still includes the text, except in signed files.
+- Contents found in the text nest parts, chapters and sections properly, keep part titles that have no page number, and cope with numbers that a scan garbles.
+- The desktop app no longer asks "Allow this site to view and copy…" when you reopen a recent document. Documents opened with an earlier version have to be chosen once more.
+- The desktop app asks once whether to become your PDF app. macOS and Linux switch right away; Windows opens Settings, where you confirm it. **Make Quire your PDF app** on the home screen does the same at any time.
+
 ## [0.1.1]
 
 - The desktop app updates itself. Quire checks GitHub for a new version, and **Update** then **Restart to update** installs it. The `.deb` and `.rpm` packages link to the download instead. Version 0.1.0 can't do this, so install this one by hand.

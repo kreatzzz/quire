@@ -1,9 +1,9 @@
 // Headless checks for text recognition and contents detection.
 // cd fixtures && uv run make_reading_fixtures.py; then: bun scripts/reading-check.ts [name filter]
-// OCR=real with scan-report or scan-book also reads every page and finds the contents.
-// OCR=real runs the real engine on the scans (downloads about 6 MB once). Recognition is slow, so
+// OCR=real with a scanned book's name (scan-report, scan-book-parts…) reads it all and finds its contents.
+// OCR=real runs the real engine on the scans. Recognition is slow, so
 // pass a filter to run one part: OCR=real bun scripts/reading-check.ts columns
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { findContents } from "../src/contents/find";
 import type { TextWord } from "../src/engine/markup";
@@ -11,6 +11,7 @@ import type { DocInfo, LinkInfo, OutlineNode } from "../src/engine/types";
 import { PARAMS, readPage } from "../src/ocr/page";
 import { toPage, type Turn } from "../src/ocr/words";
 import { arrayBuffer, loadWorker } from "./harness";
+import { readAll } from "./ocr-pool";
 
 const DIR = "fixtures/out/reading";
 const filter = process.argv[2] ?? "";
@@ -112,9 +113,25 @@ if (!filter) {
   }
   await open("scan-clean");
   await call("addTextLayer", 0, [{ t: "one", box: [72, 100, 100, 112] }]);
-  await call("undo");
+  const h = await call<{ canUndo: boolean; dirty: boolean }>("history");
+  check("recognising leaves the document unedited", !h.canUndo && !h.dirty);
   await call("addTextLayer", 0, [{ t: "two", box: [72, 100, 100, 112] }]);
-  check("a layer added after undo still reads", (await call<string>("pageText", 0)).trim() === "two");
+  check("reading again replaces the text", (await call<string>("pageText", 0)).trim() === "two");
+  check("a read page is no longer a picture of text", (await call<number[]>("scannedPages", 0, 1)).length === 0);
+  await call("clearTextLayers");
+  // A redaction takes the words with it, from the saved file too; a signed file stays as it was.
+  await call("addTextLayer", 0, [{ t: "secret", box: [72, 100, 130, 112] }]);
+  await call("addRedactRect", 0, [70, 98, 140, 114]);
+  await call("applyRedactions");
+  check("redacting forgets the recognised words", !(await call<string>("pageText", 0)).includes("secret"));
+  const signed = readFileSync("fixtures/out/signed.pdf");
+  await call("open", arrayBuffer(signed));
+  await call("addTextLayer", 0, [{ t: "extra", box: [72, 700, 130, 712] }]);
+  check("a signed file is saved without them", Buffer.compare(Buffer.from(await call<Uint8Array>("save", false)).subarray(0, signed.length), signed) === 0);
+  await open("scan-clean");
+  await call("addTextLayer", 0, [{ t: "two", box: [72, 100, 100, 112] }]);
+  await call("clearTextLayers");
+  check("until its text is cleared", (await call<string>("pageText", 0)).trim() === "" && (await call<number[]>("scannedPages", 0, 1)).length === 1);
 }
 
 // ---------- real recognition ----------
@@ -125,7 +142,9 @@ if (process.env.OCR === "real") {
   const { createWorker } = await import("tesseract.js");
   for (const [name, { pages, probe }] of Object.entries(truth.scans).filter(([n]) => n.includes(filter) && !(n in truth.contents))) {
     const lang = LANG[name] ?? "eng";
-    const worker = await createWorker(lang, 1, { cachePath: process.env.TESS ?? tmpdir(), langPath: `https://cdn.jsdelivr.net/npm/@tesseract.js-data/${lang}/4.0.0_best_int` });
+    // English is the model that ships with Quire.
+    const from = lang === "eng" ? { langPath: "public/ocr", cacheMethod: "none" } : { cachePath: process.env.TESS ?? tmpdir(), langPath: `https://cdn.jsdelivr.net/npm/@tesseract.js-data/${lang}/4.0.0_best_int` };
+    const worker = await createWorker(lang, 1, from);
     await worker.setParameters(PARAMS as never);
     const r = await open(name);
     const start = performance.now();
@@ -143,24 +162,14 @@ if (process.env.OCR === "real") {
     await worker.terminate();
   }
   // Contents from recognised text: every page is needed, so ask for these by name.
-  for (const name of ["scan-report", "scan-book"].filter((n) => n === filter)) await scannedContents(name);
+  for (const name of Object.keys(truth.contents).filter((n) => n.startsWith("scan-") && n === filter)) await scannedContents(name);
 }
 
 async function scannedContents(name: string) {
   const { info } = await open(name);
-  const { createWorker } = await import("tesseract.js");
-  const workers = await Promise.all([0, 1].map(() => createWorker("eng", 1, { cachePath: process.env.TESS ?? tmpdir() })));
-  await Promise.all(
-    workers.map(async (worker, k) => {
-      await worker.setParameters(PARAMS as never);
-      for (let i = k; i < info.pageCount; i += workers.length) {
-        const read = await readPage((image, options) => worker.recognize(Buffer.from(image), options, { blocks: true }) as never, (scale, t) => call("ocrImage", i, scale, t), info.pages[i]);
-        await call("addTextLayer", i, read.words, read.matrix);
-      }
-      await worker.terminate();
-    }),
-  );
-  writeFileSync(`${DIR}/_${name}.pdf`, await call<Uint8Array>("save", false));
+  const start = performance.now();
+  await readAll(call, info.pages);
+  console.log(`${name}: ${info.pageCount} pages in ${((performance.now() - start) / 1000).toFixed(1)} s`);
   compare(name, flat((await find(info))!.nodes));
 }
 

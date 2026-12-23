@@ -26,7 +26,7 @@ import type {
 } from "./types";
 import type { DssData, RawSignature } from "./signatures";
 import { combinePdfs, organizeApi } from "../organize/engine";
-import { markupApi } from "./markup";
+import { markupApi, TextLayers } from "./markup";
 
 // The ACTIVE document. Each open tab has a slot; `activate` swaps these
 // variables, so every api method works on whichever tab the UI shows.
@@ -40,13 +40,14 @@ interface Slot {
   pdf: mupdf.PDFDocument | null;
   bytes: Uint8Array;
   pageCount: number;
+  layers: TextLayers;
 }
 const slots = new Map<number, Slot>();
 let active = 0;
 
 // Write the module variables back into the active slot (methods may reassign them).
 function stash() {
-  if (slots.has(active)) slots.set(active, { doc, pdf, bytes, pageCount });
+  if (slots.has(active)) slots.set(active, { doc, pdf, bytes, pageCount, layers });
 }
 
 // Make `id` the active document. Inactive slots keep only the document and its
@@ -61,6 +62,7 @@ function switchTo(id: number) {
   pdf = s?.pdf ?? null;
   bytes = s?.bytes ?? new Uint8Array();
   pageCount = s?.pageCount ?? 0;
+  layers = s?.layers ?? newLayers();
 }
 
 // Run `fn` with `id` active, then return to the previously active document.
@@ -97,7 +99,16 @@ function touch<T extends { destroy(): void }>(map: Map<number, T>, key: number, 
 
 const page = (i: number) => touch(pages, i, () => doc!.loadPage(i));
 const pdfPage = (i: number) => page(i) as mupdf.PDFPage;
-const stext = (i: number) => touch(texts, i, () => page(i).toStructuredText("preserve-whitespace"));
+const readText = (i: number) => layers.read(i, page(i), "preserve-whitespace");
+const stext = (i: number) => touch(texts, i, () => readText(i));
+
+// Text recognised on scanned pages (src/ocr/), kept beside the active document.
+const newLayers = () =>
+  new TextLayers(
+    (i) => pdf!.findPage(i).asIndirect(),
+    (i) => (i === "all" ? dropCaches() : invalidate(i)),
+  );
+let layers = newLayers();
 
 function dropCaches() {
   for (const t of texts.values()) t.destroy();
@@ -411,7 +422,10 @@ const markup = markupApi({
   pdf: () => pdf,
   pageCount: () => pageCount,
   pdfPage,
-  stext,
+  readText,
+  get layers() {
+    return layers;
+  },
   edit,
   invalidate,
   fromPage,
@@ -436,7 +450,9 @@ const api = {
       doc = mupdf.Document.openDocument(buffer, "application/pdf");
       pdf = doc.asPDF();
       pageCount = 0;
-      slots.set(id, { doc, pdf, bytes, pageCount });
+      layers.destroy();
+      layers = newLayers();
+      slots.set(id, { doc, pdf, bytes, pageCount, layers });
       return doc.needsPassword() ? { kind: "password" } : ready();
     });
   },
@@ -462,6 +478,7 @@ const api = {
       doc = pdf = null;
       bytes = new Uint8Array();
       pageCount = 0;
+      layers.destroy();
     });
     slots.delete(id);
   },
@@ -642,6 +659,7 @@ const api = {
           p.update();
           touched.push(i);
           invalidate(i);
+          layers.delete(i); // it may still hold the redacted words
         }
       }
     });
@@ -687,6 +705,18 @@ const api = {
       const out = copy.saveToBuffer("garbage,compress").asUint8Array().slice();
       copy.destroy();
       return out;
+    }
+    // Recognised text goes into the saved file, unless that would break a signature.
+    if (layers.size && !readRawSignatures().length) {
+      const copy = new mupdf.PDFDocument(pdf.saveToBuffer(""));
+      try {
+        if (!copy.needsPassword()) {
+          layers.writeTo(copy);
+          return copy.saveToBuffer("garbage,compress").asUint8Array().slice();
+        }
+      } finally {
+        copy.destroy();
+      }
     }
     // Incremental saves append to the file, so existing signatures stay valid.
     const incremental = safe(() => pdf!.canBeSavedIncrementally(), false);
