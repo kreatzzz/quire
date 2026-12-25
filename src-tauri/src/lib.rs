@@ -78,11 +78,36 @@ fn paint_on_cpu_without_gpu() {
     }
 }
 
+/// The standard menu, except that Quit closes the window first, so edits can be saved.
+/// macOS's own Quit ends the app at once.
+#[cfg(target_os = "macos")]
+fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem};
+    let menu = Menu::default(app)?;
+    if let Some(quire) = menu.items()?.first().and_then(|i| i.as_submenu()) {
+        if let Some(last) = quire.items()?.len().checked_sub(1) {
+            quire.remove_at(last)?;
+        }
+        quire.append(&MenuItem::with_id(app, "quit", "Quit Quire", true, Some("Cmd+Q"))?)?;
+    }
+    Ok(menu)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(target_os = "linux")]
     paint_on_cpu_without_gpu();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu).on_menu_event(|app, event| {
+        if event.id() == "quit" {
+            match app.get_webview_window("main") {
+                Some(w) => drop(w.close()),
+                None => app.exit(0),
+            }
+        }
+    });
+    builder
         // Must be first: a second launch forwards its files here and exits.
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             queue(app, argv_paths(&argv, Path::new(&cwd)));

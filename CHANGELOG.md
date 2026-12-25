@@ -10,6 +10,12 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 - Contents found in the text nest parts, chapters and sections properly, keep part titles that have no page number, and cope with numbers that a scan garbles.
 - The desktop app no longer asks "Allow this site to view and copy…" when you reopen a recent document. Documents opened with an earlier version have to be chosen once more.
 - The desktop app asks once whether to become your PDF app. macOS and Linux switch right away; Windows opens Settings, where you confirm it. **Make Quire your PDF app** on the home screen does the same at any time.
+- **Fixed: saving twice could damage the file.** Saving or printing, then editing and saving again without reopening, wrote a damaged file that could be missing edits. Undo after a save could bring back edits you had removed, and signing after printing could leave edits out.
+- The desktop app asks about unsaved edits before its window closes. It closed without asking before.
+- A save that fails says so and keeps the document open. "Unsaved" no longer clears after printing or saving a flattened copy.
+- Looking at an earlier signed version keeps your unsaved edits.
+- Flattened and reduced copies of password-protected files open properly and keep their password.
+- In the desktop app, web links open in your browser, and split files, comments, certificates and digital ID backups ask where to go.
 - When a check for updates fails, Quire says why and links to the download.
 
 ## [0.1.1]

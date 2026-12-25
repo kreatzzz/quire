@@ -4,6 +4,7 @@
 import { replaceDocument, verify } from "../actions";
 import { engine } from "../engine/client";
 import type { CertInfo, Rect } from "../engine/types";
+import { exportFile } from "../native";
 import { get, set, toast } from "../store";
 import { loadSignature } from "../viewer/signature";
 import { deleteId, listIds, putId, type DigitalId } from "./idStore";
@@ -14,13 +15,7 @@ import { setTrustedList, trustedList } from "./trustPrefs";
 
 const fromB64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
-export function download(data: Uint8Array, name: string, type: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
+const download = (data: Uint8Array, name: string, type: string) => exportFile(new Blob([data as Uint8Array<ArrayBuffer>], { type }), name);
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Digital ID";
 
@@ -86,7 +81,12 @@ async function store(chain: string[], key: CryptoKey, keyAlg: "RSA" | "EC", orig
 export async function createId(who: { name: string; email?: string; org?: string }, keyAlg: "RSA" | "EC", backupPassword?: string): Promise<DigitalId> {
   const pair = (await crypto.subtle.generateKey(ALGS[keyAlg].gen, true, ["sign", "verify"])) as CryptoKeyPair;
   const cert = await engine.createCertificate(pair.publicKey, pair.privateKey, who);
-  if (backupPassword) download(await engine.exportP12(pair.privateKey, [cert], backupPassword, who.name), `${safeName(who.name)}.p12`, "application/x-pkcs12");
+  if (backupPassword) {
+    // The key can't be exported later, so without the backup there is no ID.
+    const backup = await engine.exportP12(pair.privateKey, [cert], backupPassword, who.name);
+    const kept = await download(backup, `${safeName(who.name)}.p12`, "application/x-pkcs12").catch(() => false);
+    if (!kept) throw new Error("The backup wasn't saved, so no ID was created.");
+  }
   const pkcs8 = await crypto.subtle.exportKey("pkcs8", pair.privateKey);
   const key = await crypto.subtle.importKey("pkcs8", pkcs8, ALGS[keyAlg].imp, false, ["sign"]);
   const id = await store([cert], key, keyAlg, "created");
@@ -106,7 +106,8 @@ export async function removeId(id: DigitalId) {
   void reverify();
 }
 
-export const exportCertificate = (id: DigitalId) => download(fromB64(id.chain[0]), `${safeName(id.name)}.cer`, "application/pkix-cert");
+export const exportCertificate = (id: DigitalId) =>
+  download(fromB64(id.chain[0]), `${safeName(id.name)}.cer`, "application/pkix-cert").catch(() => toast("Couldn't save there. Try another folder.", "warn"));
 
 export { listIds };
 

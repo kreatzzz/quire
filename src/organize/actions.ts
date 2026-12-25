@@ -222,7 +222,13 @@ export async function combineFiles(files: File[]): Promise<boolean> {
 
 export async function splitDocument(parts: { name: string; pages: number[] }[]): Promise<boolean> {
   const datas = await engine.splitPages(parts.map((p) => p.pages));
-  const where = await saveMany(parts.map((p, k) => ({ name: `${cleanName(p.name)}.pdf`, data: datas[k] })));
+  let where: string | null;
+  try {
+    where = await saveMany(parts.map((p, k) => ({ name: `${cleanName(p.name)}.pdf`, data: datas[k] })));
+  } catch {
+    toast("Couldn't save every file there. Try another folder.", "warn");
+    return false;
+  }
   if (where === null) return false;
   toast(`Saved ${plural(parts.length, "file")} to ${where}`, "ok");
   return true;

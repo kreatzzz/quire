@@ -1,5 +1,5 @@
 import { Bookmark, Files, Info, MessageSquareText, Search, ShieldCheck, TableOfContents } from "lucide-react";
-import { useRef } from "react";
+import { lazy, Suspense, useRef } from "react";
 import { set, useStore, type Panel } from "../store";
 import { IconButton, MOD } from "./IconButton";
 import { AnnotationsPanel } from "./panels/AnnotationsPanel";
@@ -9,7 +9,8 @@ import { InfoPanel } from "./panels/InfoPanel";
 import { OutlinePanel } from "./panels/OutlinePanel";
 import { PagesPanel } from "./panels/PagesPanel";
 import { SearchPanel } from "./panels/SearchPanel";
-import { SignaturesPanel } from "./panels/SignaturesPanel";
+
+const SignaturesPanel = lazy(() => import("./panels/SignaturesPanel").then((m) => ({ default: m.SignaturesPanel })));
 
 const PANEL_WIDTH = 312;
 
@@ -26,7 +27,7 @@ const ITEMS: { id: Panel; label: string; icon: typeof Files; shortcut?: string }
   { id: "info", label: "Document info", icon: Info },
 ];
 
-const PANELS: Record<Panel, () => React.ReactNode> = {
+const PANELS: Record<Panel, React.ComponentType> = {
   pages: PagesPanel,
   outline: OutlinePanel,
   search: SearchPanel,
@@ -74,7 +75,7 @@ export function Sidebar() {
       }`}
       style={{ width: PANEL_WIDTH }}
     >
-      {Body && <Body key={`${tab}:${last.current}`} />}
+      <Suspense fallback={null}>{Body && <Body key={`${tab}:${last.current}`} />}</Suspense>
     </aside>
   );
 }

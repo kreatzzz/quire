@@ -1,6 +1,8 @@
 // File pickers and writers for the organizer. Prefer the File System Access API
 // (Chromium) and fall back to an <input> and downloads elsewhere.
 
+import { exportFile, isNative } from "../native";
+
 type OpenPicker = (o: object) => Promise<FileSystemFileHandle[]>;
 type SavePicker = (o: object) => Promise<FileSystemFileHandle>;
 type DirPicker = (o: object) => Promise<FileSystemDirectoryHandle>;
@@ -31,15 +33,7 @@ export async function pickPdfs(multiple: boolean): Promise<File[]> {
 
 const pdfBlob = (data: Uint8Array) => new Blob([data as Uint8Array<ArrayBuffer>], { type: "application/pdf" });
 
-function download(blob: Blob, name: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-// Resolves false when the picker was cancelled.
+// Resolves false when the picker was cancelled, and rejects when the desktop app can't write there.
 export async function saveAs(data: Uint8Array, name: string): Promise<boolean> {
   const blob = pdfBlob(data);
   if (w.showSaveFilePicker) {
@@ -51,10 +45,10 @@ export async function saveAs(data: Uint8Array, name: string): Promise<boolean> {
       return true;
     } catch (e) {
       if (aborted(e)) return false;
+      if (isNative) throw e;
     }
   }
-  download(blob, name);
-  return true;
+  return exportFile(blob, name);
 }
 
 // Several files into a chosen folder, or downloaded one after another.
@@ -71,10 +65,11 @@ export async function saveMany(files: { name: string; data: Uint8Array }[]): Pro
       return dir.name;
     } catch (e) {
       if (aborted(e)) return null;
+      if (isNative) throw e;
     }
   }
   for (const f of files) {
-    download(pdfBlob(f.data), f.name);
+    await exportFile(pdfBlob(f.data), f.name);
     // Browsers drop downloads fired in the same instant.
     await new Promise((r) => setTimeout(r, 250));
   }

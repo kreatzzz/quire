@@ -27,6 +27,7 @@ import type {
 import type { DssData, RawSignature } from "./signatures";
 import { combinePdfs, organizeApi } from "../organize/engine";
 import { markupApi, TextLayers } from "./markup";
+import { rebase } from "./rebase";
 
 // The ACTIVE document. Each open tab has a slot; `activate` swaps these
 // variables, so every api method works on whichever tab the UI shows.
@@ -34,6 +35,8 @@ let doc: mupdf.Document | null = null;
 let pdf: mupdf.PDFDocument | null = null;
 let bytes: Uint8Array = new Uint8Array();
 let pageCount = 0;
+let savedAt = 0; // journal position the user last saved at; -1 when no position matches a saved file
+let password: string | null = null; // what opened the file, so copies of it can be opened too
 
 interface Slot {
   doc: mupdf.Document | null;
@@ -41,13 +44,15 @@ interface Slot {
   bytes: Uint8Array;
   pageCount: number;
   layers: TextLayers;
+  savedAt: number;
+  password: string | null;
 }
 const slots = new Map<number, Slot>();
 let active = 0;
 
 // Write the module variables back into the active slot (methods may reassign them).
 function stash() {
-  if (slots.has(active)) slots.set(active, { doc, pdf, bytes, pageCount, layers });
+  if (slots.has(active)) slots.set(active, { doc, pdf, bytes, pageCount, layers, savedAt, password });
 }
 
 // Make `id` the active document. Inactive slots keep only the document and its
@@ -63,6 +68,8 @@ function switchTo(id: number) {
   bytes = s?.bytes ?? new Uint8Array();
   pageCount = s?.pageCount ?? 0;
   layers = s?.layers ?? newLayers();
+  savedAt = s?.savedAt ?? 0;
+  password = s?.password ?? null;
 }
 
 // Run `fn` with `id` active, then return to the previously active document.
@@ -353,8 +360,35 @@ function widgetKind(w: mupdf.PDFWidget): WidgetKind {
   return "text";
 }
 
+// Where the document is in its undo history. MuPDF's own "unsaved" flag also clears when a
+// copy is made for printing or signing, so what is saved is tracked by position instead.
+const position = () => safe(() => pdf!.getJournal().position, 0);
+
+// The document as it is now, as a separate one to change or write out. The open document itself
+// must never be written: that breaks its undo history and every later save (see rebase.ts).
+function copyOfPdf(): mupdf.PDFDocument {
+  const copy = new mupdf.PDFDocument(bytes.slice());
+  if (password !== null) copy.authenticatePassword(password);
+  if (position() > 0) rebase(pdf!, copy);
+  return copy;
+}
+
+// The whole file with its edits. Edits are appended when possible, so signatures stay valid.
+function currentFile(): Uint8Array {
+  if (position() === 0) return bytes.slice();
+  const copy = copyOfPdf();
+  try {
+    // Only the open document knows it was redacted. Appending would leave the removed content inside.
+    const append = safe(() => pdf!.canBeSavedIncrementally() && copy.canBeSavedIncrementally(), false);
+    return copy.saveToBuffer(append ? "incremental" : "garbage,compress").asUint8Array().slice();
+  } finally {
+    copy.destroy();
+  }
+}
+
 // Edits are journaled so they can be undone.
 function edit<T>(label: string, fn: () => T): T {
+  if (position() < savedAt) savedAt = -1; // this edit replaces the saved steps
   pdf!.beginOperation(label);
   try {
     const r = fn();
@@ -407,6 +441,9 @@ const organize = organizeApi({
     return pdf;
   },
   edit,
+  edited: () => position() > 0,
+  copy: copyOfPdf,
+  file: currentFile,
   restructured: () => {
     dropCaches();
     pageCount = doc!.countPages();
@@ -442,7 +479,8 @@ const api = {
 
   // Opens into slot `id` (default: the active one, replacing its document).
   // It never changes which document is active; the UI calls `activate`.
-  async open(buffer: ArrayBuffer, id = active): Promise<OpenResult> {
+  // `unsaved`: these bytes exist only here, as after signing.
+  async open(buffer: ArrayBuffer, id = active, unsaved = false): Promise<OpenResult> {
     return within(id, () => {
       dropCaches();
       doc?.destroy();
@@ -452,13 +490,16 @@ const api = {
       pageCount = 0;
       layers.destroy();
       layers = newLayers();
-      slots.set(id, { doc, pdf, bytes, pageCount, layers });
+      savedAt = unsaved ? -1 : 0;
+      password = null;
+      slots.set(id, { doc, pdf, bytes, pageCount, layers, savedAt, password });
       return doc.needsPassword() ? { kind: "password" } : ready();
     });
   },
 
-  async authenticate(password: string): Promise<OpenResult> {
-    if (!doc || !doc.authenticatePassword(password)) return { kind: "password" };
+  async authenticate(typed: string): Promise<OpenResult> {
+    if (!doc || !doc.authenticatePassword(typed)) return { kind: "password" };
+    password = typed;
     return ready();
   },
 
@@ -683,7 +724,7 @@ const api = {
     return {
       canUndo: safe(() => pdf!.canUndo(), false),
       canRedo: safe(() => pdf!.canRedo(), false),
-      dirty: safe(() => pdf!.hasUnsavedChanges(), false),
+      dirty: position() !== savedAt,
     };
   },
 
@@ -697,10 +738,15 @@ const api = {
     dropCaches();
   },
 
+  // The user has the file as it is now.
+  async markSaved(): Promise<void> {
+    savedAt = position();
+  },
+
   async save(flatten: boolean): Promise<Uint8Array> {
     if (!pdf) return bytes;
     if (flatten) {
-      const copy = new mupdf.PDFDocument(pdf.saveToBuffer(""));
+      const copy = copyOfPdf();
       copy.bake(true, true);
       const out = copy.saveToBuffer("garbage,compress").asUint8Array().slice();
       copy.destroy();
@@ -708,19 +754,15 @@ const api = {
     }
     // Recognised text goes into the saved file, unless that would break a signature.
     if (layers.size && !readRawSignatures().length) {
-      const copy = new mupdf.PDFDocument(pdf.saveToBuffer(""));
+      const copy = copyOfPdf();
       try {
-        if (!copy.needsPassword()) {
-          layers.writeTo(copy);
-          return copy.saveToBuffer("garbage,compress").asUint8Array().slice();
-        }
+        layers.writeTo(copy);
+        return copy.saveToBuffer("garbage,compress").asUint8Array().slice();
       } finally {
         copy.destroy();
       }
     }
-    // Incremental saves append to the file, so existing signatures stay valid.
-    const incremental = safe(() => pdf!.canBeSavedIncrementally(), false);
-    return pdf.saveToBuffer(incremental ? "incremental" : "garbage,compress").asUint8Array().slice();
+    return currentFile();
   },
 
   // `opts` may be the older list of trusted certificates.
@@ -747,7 +789,7 @@ const api = {
   // Step 1 of signing: returns the bytes the Signer must sign.
   async signPrepare(spec: SignSpec): Promise<{ tbs: Uint8Array }> {
     if (!pdf) throw new Error("Only PDF documents can be signed.");
-    const base = safe(() => pdf!.hasUnsavedChanges(), false) ? pdf.saveToBuffer("incremental").asUint8Array().slice() : bytes;
+    const base = currentFile();
     return (await import("./sign")).prepare(base, spec);
   },
 

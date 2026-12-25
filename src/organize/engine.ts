@@ -7,6 +7,9 @@ import type { DocInfo, Rect } from "../engine/types";
 export interface OrganizeCtx {
   pdf: () => mupdf.PDFDocument;
   edit: <T>(label: string, fn: () => T) => T;
+  edited: () => boolean;
+  copy: () => mupdf.PDFDocument;
+  file: () => Uint8Array;
   // Call after the page tree changes: drops page caches and re-reads the document.
   restructured: () => DocInfo;
   // Page space (origin at the visible top-left) → MuPDF space for page `i`.
@@ -156,10 +159,9 @@ export function organizeApi(ctx: OrganizeCtx) {
 
     // A reduced copy of the document as it is now (edits included), plus its size before.
     async optimize(): Promise<{ before: number; data: Uint8Array }> {
-      const pdf = ctx.pdf();
-      const now = pdf.saveToBuffer("");
-      const before = pdf.hasUnsavedChanges() ? now.getLength() : ctx.size();
-      const copy = new mupdf.PDFDocument(now);
+      ctx.pdf(); // throws for other kinds of document
+      const before = ctx.edited() ? ctx.file().length : ctx.size();
+      const copy = ctx.copy();
       try {
         copy.subsetFonts();
       } catch {

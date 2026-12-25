@@ -1,6 +1,6 @@
 // Reads scanned documents in the background, starting with the page on screen and the front
 // pages, where the contents are. Loaded after start-up (main.tsx); nothing waits for it.
-import { documentBytes, search } from "../actions";
+import { documentBytes, isLocked, search } from "../actions";
 import { engine } from "../engine/client";
 import type { DocInfo } from "../engine/types";
 import { getUI, setUI, type Recognition } from "../markup/ui";
@@ -92,7 +92,8 @@ async function start(asked = false) {
 
   const lang = language();
   const pending = new Set(Array(count).keys());
-  const bytes = edited.has(tab) || revision ? null : documentBytes();
+  // Text from a password-protected file isn't kept on disk.
+  const bytes = edited.has(tab) || revision || isLocked() ? null : documentBytes();
   const key = bytes ? await fileKey(bytes, lang).catch(() => null) : null;
   const saved = key ? await savedPages(key) : [];
   if (!live()) return;

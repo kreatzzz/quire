@@ -1,20 +1,14 @@
 import { Eraser } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Point } from "../engine/types";
-import { set, toast, useStore } from "../store";
+import { set, toast } from "../store";
 import { saveSignature } from "../viewer/signature";
 
 const W = 460;
 const H = 180;
 
 // Draw once; the signature is kept on this device and placed with the Sign tool.
-export function SignaturePad() {
-  const open = useStore((s) => s.signaturePad);
-  if (!open) return null;
-  return <Pad />;
-}
-
-function Pad() {
+export default function SignaturePad() {
   const [strokes, setStrokes] = useState<Point[][]>([]);
   const ref = useRef<SVGSVGElement>(null);
   const close = () => set({ signaturePad: false });

@@ -30,14 +30,36 @@ export async function pickFiles(): Promise<OpenedFile[]> {
   return readAll((await dialog.open({ multiple: true, filters: [{ name: "PDF", extensions: ["pdf"] }] })) ?? []);
 }
 
-// Native save dialog. Resolves false when cancelled.
-export async function saveFile(data: Uint8Array | Blob, suggestedName: string): Promise<boolean> {
-  const { fs, dialog } = await tauri();
-  const path = await dialog.save({ defaultPath: suggestedName, filters: [{ name: "PDF", extensions: ["pdf"] }] });
-  if (!path) return false;
-  await fs.writeFile(path, data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data);
+// Gives the user a file: a save dialog in the desktop app, a download in a browser.
+// Resolves false when cancelled, and rejects when it can't be written.
+export async function exportFile(blob: Blob, name: string): Promise<boolean> {
+  if (isNative) {
+    const { fs, dialog } = await tauri();
+    const ext = name.split(".").pop()!;
+    const path = await dialog.save({ defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+    if (!path) return false;
+    await fs.writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+    return true;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   return true;
 }
+
+// The desktop window's close button and Quit. While this listens, only `closeWindow` closes it.
+export function onWindowClose(cb: () => void): () => void {
+  const stop = import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
+    getCurrentWindow().onCloseRequested((e) => {
+      e.preventDefault();
+      cb();
+    }),
+  );
+  return () => void stop.then((f) => f());
+}
+export const closeWindow = () => import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().destroy());
 
 // CORS-free fetch for revocation (OCSP/CRL) and timestamp requests. Plain fetch on the web.
 export async function fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
@@ -85,12 +107,27 @@ if (isNative) {
     return { kind: "file", name: baseName(path), createWritable: async () => writable } as unknown as FileSystemFileHandle;
   };
 
+  // Same for a folder to put several files in. A name that is taken gets a number.
+  (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker = async () => {
+    const { fs, dialog } = await tauri();
+    const { join } = await import("@tauri-apps/api/path");
+    const dir = await dialog.open({ directory: true });
+    if (!dir) throw new DOMException("Cancelled", "AbortError");
+    const getFileHandle = async (name: string) => {
+      let path = await join(dir, name);
+      for (let n = 2; await fs.exists(path); n++) path = await join(dir, name.replace(/(\.\w+)?$/, ` ${n}$1`));
+      const write = async (d: Blob) => fs.writeFile(path, new Uint8Array(await d.arrayBuffer()));
+      return { createWritable: async () => ({ write, close: async () => {} }) };
+    };
+    return { name: baseName(dir), getFileHandle };
+  };
+
   // Links in documents open in the default browser, not in a new webview.
   const open = window.open.bind(window);
   window.open = (url, ...rest) => {
     const href = url?.toString() ?? "";
     if (/^(https?|mailto):/i.test(href)) {
-      void import("@tauri-apps/plugin-opener").then((o) => o.openUrl(href));
+      void import("@tauri-apps/plugin-opener").then((o) => o.openUrl(href)).catch((e) => console.warn("Couldn't open the link", e));
       return null;
     }
     return open(url, ...rest);

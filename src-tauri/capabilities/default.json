@@ -5,11 +5,14 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
+    "core:window:allow-destroy",
     "dialog:allow-open",
     "dialog:allow-save",
     "fs:allow-read-file",
     "fs:allow-write-file",
+    "fs:allow-exists",
     "opener:allow-open-url",
+    "opener:allow-default-urls",
     "updater:default",
     {
       "identifier": "http:default",

@@ -29,9 +29,12 @@ export default function OptimizeSheet() {
 
   const save = async () => {
     if (!ok) return;
-    if (await saveAs(ok.data, `${baseName(get().fileName)} (reduced).pdf`)) {
+    try {
+      if (!(await saveAs(ok.data, `${baseName(get().fileName)} (reduced).pdf`))) return;
       closeSheet();
       toast("Saved reduced copy", "ok");
+    } catch {
+      toast("Couldn't save there. Try another folder.", "warn");
     }
   };
 

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { closeDocument, currentRecent, cycleTab, deleteAnnot, openFile, pickFile, present, print, redo, reopenClosedTab, save, stepHit, stopPresenting, toggleFullscreen, undo } from "./actions";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { closeDocument, currentRecent, cycleTab, deleteAnnot, openFile, pickFile, present, print, quit, redo, reopenClosedTab, save, stepHit, stopPresenting, toggleFullscreen, undo } from "./actions";
 import { patchRecent } from "./recents";
-import { isNative, onOpenFiles } from "./native";
+import { isNative, onOpenFiles, onWindowClose } from "./native";
 import { get, set, subscribe, tabState, useStore, viewer } from "./store";
 import { AppSheetHost } from "./ui/AppSheetHost";
 import { SigningHost } from "./signing/SigningHost";
@@ -11,7 +11,6 @@ import { chooseTool, cycleFit, Dock, setZoom, TOOLS, zoomStep } from "./ui/Dock"
 import { EmptyState } from "./ui/EmptyState";
 import { PasswordPrompt, Toast } from "./ui/Overlays";
 import { Rail, Sidebar } from "./ui/Sidebar";
-import { SignaturePad } from "./ui/SignaturePad";
 import { TabSheets } from "./ui/TabSheets";
 import { MarkupHost } from "./markup/Host";
 import { OrganizeHost } from "./organize/Host";
@@ -19,6 +18,8 @@ import { rotatePages } from "./organize/actions";
 import { TopBar } from "./ui/TopBar";
 import { copySelection } from "./viewer/SelectionBar";
 import { Viewer } from "./viewer/Viewer";
+
+const SignaturePad = lazy(() => import("./ui/SignaturePad"));
 
 function useTheme() {
   const theme = useStore((s) => s.theme);
@@ -161,6 +162,7 @@ export function App() {
   const [dragging, setDragging] = useState(false);
 
   const presenting = useStore((s) => s.presenting);
+  const signaturePad = useStore((s) => s.signaturePad);
   const openPicker = useCallback(() => void pickFile(() => input.current?.click()), []);
 
   // Leaving full screen (Esc handled by the browser) also ends a presentation.
@@ -253,6 +255,7 @@ export function App() {
 
   // Warn before closing with unsaved edits.
   useEffect(() => {
+    if (isNative) return onWindowClose(() => quit());
     const h = (e: BeforeUnloadEvent) => {
       if (get().tabs.some((t) => tabState(t.id)?.history.dirty)) e.preventDefault();
     };
@@ -312,7 +315,11 @@ export function App() {
       )}
 
       <CommandPalette onOpen={openPicker} />
-      <SignaturePad />
+      {signaturePad && (
+        <Suspense fallback={null}>
+          <SignaturePad />
+        </Suspense>
+      )}
       <TabSheets />
       <MarkupHost />
       <OrganizeHost />

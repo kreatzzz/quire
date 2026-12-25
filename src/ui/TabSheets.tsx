@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { addFavorite, closeTab, save } from "../actions";
+import { addFavorite, closeTab, quit, save } from "../actions";
 import { set, tabState, useStore } from "../store";
 
 const UpdatesSheet = lazy(() => import("./UpdatesSheet"));
@@ -33,12 +33,13 @@ export function Sheet({ label, children, onSubmit }: { label: string; children: 
 
 export const button = "h-8 rounded-full px-4 text-[13px] font-medium transition-transform active:scale-[0.97]";
 
-function CloseSheet({ tab }: { tab: number }) {
+function CloseSheet({ tab, quitting }: { tab: number; quitting?: number[] }) {
   const name = tabState(tab)?.fileName ?? "";
   const [busy, setBusy] = useState(false);
+  const done = () => (quitting ? quit([...quitting, tab]) : closeTab(tab, true));
   const saveAndClose = async () => {
     setBusy(true);
-    if (await save()) closeTab(tab, true);
+    if (await save()) done();
     setBusy(false);
   };
   return (
@@ -46,7 +47,7 @@ function CloseSheet({ tab }: { tab: number }) {
       <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">Save changes to “{name.replace(/\.pdf$/i, "")}”?</h2>
       <p className="mt-1 text-[13px] text-ink-2">Your edits are lost if you close without saving.</p>
       <div className="mt-5 flex items-center gap-2">
-        <button type="button" onClick={() => closeTab(tab, true)} className={`${button} mr-auto pl-0 text-ink-2 hover:text-ink`}>
+        <button type="button" onClick={done} className={`${button} mr-auto pl-0 text-ink-2 hover:text-ink`}>
           Don't Save
         </button>
         <button type="button" onClick={close} className={`${button} bg-surface-2 text-ink`}>
@@ -93,7 +94,7 @@ function FavoriteSheet() {
 
 export function TabSheets() {
   const sheet = useStore((s) => s.sheet);
-  if (sheet?.kind === "close") return <CloseSheet key={sheet.tab} tab={sheet.tab} />;
+  if (sheet?.kind === "close") return <CloseSheet key={sheet.tab} tab={sheet.tab} quitting={sheet.quitting} />;
   if (sheet?.kind === "favorite") return <FavoriteSheet />;
   if (sheet?.kind === "updates" || sheet?.kind === "default-app")
     return (

@@ -3,7 +3,7 @@ import { markOpen } from "./perf";
 import type { OpenResult, Point, Quad, Rect, RGB } from "./engine/types";
 import { putFavorite, type Favorite } from "./favorites";
 import { refreshAfterHistory } from "./organize/actions";
-import { isNative, pickFiles } from "./native";
+import { closeWindow, exportFile, isNative, pickFiles } from "./native";
 import { fileFromHandle, getRecent, patchRecent, putRecent, recentKey, type FileRef, type Recent } from "./recents";
 import { verifyOptions } from "./signing/trustPrefs";
 import { bumpPages, dropSnapshot, get, set, setFor, swapTab, tabState, textChanged, toast, viewer } from "./store";
@@ -14,6 +14,8 @@ interface TabFile {
   key: string; // recents key, known from the start so a second open focuses this tab
   recent: string | null; // set once the file is in recents
   handle?: FileRef;
+  edited?: ArrayBuffer; // unsaved edits, held while a signed version is shown
+  locked?: boolean; // opened with a password
 }
 const files = new Map<number, TabFile>();
 let nextTab = 1;
@@ -31,6 +33,7 @@ const TRUST_KEY = "quire:trusted";
 export const trustedCerts = (): string[] => JSON.parse(localStorage.getItem(TRUST_KEY) ?? "[]");
 
 const activeFile = () => files.get(get().activeTab ?? -1);
+export const isLocked = () => !!activeFile()?.locked;
 export const documentBytes = () => activeFile()?.original ?? null;
 export const tabRecent = (id: number) => files.get(id)?.recent ?? null;
 
@@ -54,7 +57,11 @@ function reset(name: string) {
 }
 
 async function finishOpen(res: OpenResult, id = get().activeTab ?? 0) {
-  if (res.kind === "password") return setFor(id, { status: "password" });
+  if (res.kind === "password") {
+    const f = files.get(id);
+    if (f) f.locked = true;
+    return setFor(id, { status: "password" });
+  }
   const { info } = res;
   setFor(id, (s) => ({ status: "ready", info, docRev: s.docRev + 1, fit: s.fit ?? "width" }));
   // A tab that finished loading in the background verifies when it is shown.
@@ -211,10 +218,7 @@ export function moveTab(id: number, to: number) {
 export function closeTab(id: number, force = false) {
   const st = tabState(id);
   if (!st) return;
-  if (!force && st.history.dirty) {
-    switchTab(id);
-    return set({ sheet: { kind: "close", tab: id } });
-  }
+  if (!force && st.history.dirty) return void askToSave(id);
   const f = files.get(id);
   if (f?.recent) {
     if (!st.revision) void patchRecent(f.recent, { page: st.page });
@@ -232,6 +236,19 @@ export function closeTab(id: number, force = false) {
   // Like Safari, the tab to the right takes over.
   if (id === activeTab) show(rest[Math.min(i, rest.length - 1)]?.id ?? null);
   else saveSession();
+}
+
+async function askToSave(tab: number, quitting?: number[]) {
+  switchTab(tab);
+  if (get().revision) await closeRevision(); // the edits are in the current version
+  set({ sheet: { kind: "close", tab, quitting } });
+}
+
+// Closing the window: asks about each edited tab in turn. `answered`: tabs already dealt with.
+export function quit(answered: number[] = []) {
+  const tab = get().tabs.find((t) => !answered.includes(t.id) && tabState(t.id)?.history.dirty);
+  if (tab) void askToSave(tab.id, answered);
+  else void closeWindow();
 }
 
 export function closeDocument() {
@@ -358,21 +375,24 @@ export async function unlock(password: string) {
 
 // Open the exact bytes a signature covered: what the signer saw.
 export async function openRevision(length: number, label: string) {
-  const original = activeFile()?.original;
-  if (!original) return;
-  const name = get().fileName;
-  reset(name);
-  set({ revision: { length, label } });
-  await finishOpen(await engine.open(original.slice(0, length)));
+  const f = activeFile();
+  if (!f?.original) return;
+  const { fileName, history, revision } = get();
+  if (history.dirty && !revision) f.edited = (await engine.save(false)).slice().buffer as ArrayBuffer;
+  reset(fileName);
+  // Still unsaved, so closing the tab asks. The edits come back with the current version.
+  set((s) => ({ revision: { length, label }, history: { ...s.history, dirty: !!f.edited } }));
+  await finishOpen(await engine.open(f.original.slice(0, length)));
 }
 
 export async function closeRevision() {
-  const original = activeFile()?.original;
-  if (!original) return;
-  const name = get().fileName;
-  reset(name);
-  set({ revision: null });
-  await finishOpen(await engine.open(original.slice(0)));
+  const f = activeFile();
+  if (!f?.original) return;
+  const { edited } = f;
+  f.edited = undefined;
+  reset(get().fileName);
+  set((s) => ({ revision: null, history: { ...s.history, dirty: !!edited } }));
+  await finishOpen(await engine.open(edited ?? f.original.slice(0), undefined, !!edited));
 }
 
 // ---------- search ----------
@@ -442,7 +462,7 @@ export async function replaceDocument(data: Uint8Array) {
   const { fileName, page } = get();
   reset(fileName);
   set({ revision: null });
-  await finishOpen(await engine.open(buf));
+  await finishOpen(await engine.open(buf, undefined, true));
   set((s) => ({ jump: page, page, history: { ...s.history, dirty: true } }));
 }
 
@@ -540,10 +560,16 @@ export async function redo() {
   await refreshAfterHistory();
 }
 
-// Resolves false when nothing was written (no document, or the picker was cancelled).
+// Resolves false when nothing was written: no document, the picker was cancelled, or it failed.
 export async function save(flatten = false): Promise<boolean> {
-  const { fileName, info } = get();
+  const { fileName, info, revision } = get();
   if (!info) return false;
+  // A flattened copy or an earlier signed version isn't the document being edited.
+  const saved = async () => {
+    if (flatten || revision) return;
+    await engine.markSaved();
+    set({ history: await engine.history() });
+  };
   const data = await engine.save(flatten);
   const blob = new Blob([data as Uint8Array<ArrayBuffer>], { type: "application/pdf" });
   const name = flatten ? fileName.replace(/\.pdf$/i, "") + " (flattened).pdf" : fileName;
@@ -556,17 +582,19 @@ export async function save(flatten = false): Promise<boolean> {
       await w.write(blob);
       await w.close();
       toast("Saved", "ok");
-      set({ history: await engine.history() });
+      await saved();
       return true;
     } catch (e) {
       if ((e as DOMException).name === "AbortError") return false;
+      if (isNative) {
+        console.warn("Save failed", e);
+        toast("Couldn't save there. Try another folder.", "warn");
+        return false;
+      }
     }
   }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  await exportFile(blob, name);
+  await saved();
   return true;
 }
 

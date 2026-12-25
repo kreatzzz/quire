@@ -1,5 +1,6 @@
 // UI actions for markup and comment threads. Each edit is one journal step,
 // so the existing undo / redo covers it.
+import { exportFile } from "../native";
 import { engine } from "../engine/client";
 import type { ShapeKind, ReviewState } from "../engine/markup";
 import type { Point, Rect, RGB } from "../engine/types";
@@ -96,11 +97,11 @@ export async function exportXFDF() {
   const list = await engine.exportAnnots();
   if (!list.length) return toast("No comments to export");
   const xml = toXFDF(list, fileName);
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([xml], { type: "application/vnd.adobe.xfdf" }));
-  a.download = fileName.replace(/\.pdf$/i, "") + ".xfdf";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  try {
+    if (!(await exportFile(new Blob([xml], { type: "application/vnd.adobe.xfdf" }), fileName.replace(/\.pdf$/i, "") + ".xfdf"))) return;
+  } catch {
+    return toast("Couldn't save there. Try another folder.", "warn");
+  }
   toast(`Exported ${list.length} comment${list.length > 1 ? "s" : ""}`, "ok");
 }
 
