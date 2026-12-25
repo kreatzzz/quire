@@ -2767,10 +2767,11 @@ dependencies = [
 
 [[package]]
 name = "quire"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "core-foundation",
  "gio",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",

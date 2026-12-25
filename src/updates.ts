@@ -16,9 +16,17 @@ interface Updates {
   step: "idle" | "checking" | "current" | "unreachable" | "available" | "downloading" | "ready" | "installing" | "manual";
   version: string | null;
   percent: number;
+  problem: UpdateProblem | null; // why the last check failed
 }
 
-let state: Updates = { auto: localStorage.getItem(AUTO_KEY) !== "off", step: "idle", version: null, percent: 0 };
+// What updates.rs answers: a new version, or why the check failed.
+type Found = ConstructorParameters<typeof Update>[0];
+export interface UpdateProblem {
+  kind: "timeout" | "certificate" | "connection" | "other";
+  detail: string;
+}
+
+let state: Updates = { auto: localStorage.getItem(AUTO_KEY) !== "off", step: "idle", version: null, percent: 0, problem: null };
 let update: Update | null = null;
 const listeners = new Set<() => void>();
 
@@ -49,14 +57,16 @@ export async function checkForUpdates() {
   if (state.version || state.step === "checking") return;
   set({ step: "checking" });
   try {
-    const [{ check }, { getBundleType }] = await Promise.all([import("@tauri-apps/plugin-updater"), import("@tauri-apps/api/app")]);
-    update = await check({ timeout: 20_000 });
-    if (!update) return set({ step: "current" });
+    const { invoke } = await import("@tauri-apps/api/core");
+    const found = await invoke<Found | null>("check_for_update");
+    if (!found) return set({ step: "current" });
+    const [{ Update }, { getBundleType }] = await Promise.all([import("@tauri-apps/plugin-updater"), import("@tauri-apps/api/app")]);
+    update = new Update(found);
     const type = await getBundleType();
     set({ version: update.version, step: type === "deb" || type === "rpm" ? "manual" : "available" });
   } catch (e) {
     console.warn("Update check failed", e);
-    set({ step: "unreachable" });
+    set({ step: "unreachable", problem: typeof e === "object" && e && "kind" in e ? (e as UpdateProblem) : { kind: "other", detail: String(e) } });
   }
 }
 

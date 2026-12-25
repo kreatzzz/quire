@@ -1,4 +1,5 @@
 mod default_app;
+mod updates;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -98,6 +99,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             take_opened_files,
             restart,
+            updates::check_for_update,
             default_app::is_default_app,
             default_app::make_default_app
         ])

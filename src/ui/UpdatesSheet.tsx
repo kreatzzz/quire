@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
-import { checkForUpdates, openRelease, setAutoUpdate, useUpdates } from "../updates";
+import { checkForUpdates, openRelease, setAutoUpdate, type UpdateProblem, useUpdates } from "../updates";
 import { Switch } from "./IconButton";
 import { Group, Row } from "./Rows";
 import { button, close, Sheet } from "./TabSheets";
 import { UpdateButton } from "./UpdateButton";
 
+const problems: Record<UpdateProblem["kind"], string> = {
+  timeout: "GitHub took too long to answer.",
+  certificate: "The secure connection to GitHub couldn't be verified. A VPN, antivirus or work network may be inspecting it.",
+  connection: "Couldn't connect to GitHub. Check your internet connection, VPN or firewall.",
+  other: "Couldn't read the list of updates.",
+};
+
 export default function UpdatesSheet() {
-  const { auto, step, version } = useUpdates();
+  const { auto, step, version, problem } = useUpdates();
+  const failed = step === "unreachable" && problem;
   const [current, setCurrent] = useState("");
   useEffect(() => {
     void import("@tauri-apps/api/app").then(({ getVersion }) => getVersion()).then(setCurrent);
@@ -16,8 +24,8 @@ export default function UpdatesSheet() {
     ? `Quire ${version} is available.`
     : step === "checking"
       ? "Checking…"
-      : step === "unreachable"
-        ? "Couldn't check for updates. Try again later."
+      : failed
+        ? problems[failed.kind]
         : step === "current"
           ? "Quire is up to date."
           : "";
@@ -32,7 +40,13 @@ export default function UpdatesSheet() {
             What's new
           </button>
         )}
+        {failed && (
+          <button type="button" onClick={openRelease} className="text-accent hover:opacity-80">
+            Download from GitHub
+          </button>
+        )}
       </p>
+      {failed && <p className="mt-2 text-[11.5px] break-words text-ink-3 select-text">{failed.detail}</p>}
       <Group className="mt-4">
         <Row className="justify-between">
           <span className="text-[13.5px] text-ink">Check automatically</span>
