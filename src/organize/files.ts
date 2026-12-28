@@ -1,7 +1,7 @@
 // File pickers and writers for the organizer. Prefer the File System Access API
 // (Chromium) and fall back to an <input> and downloads elsewhere.
 
-import { exportFile, isNative } from "../native";
+import { exportFile, isNative, pickFiles } from "../native";
 
 type OpenPicker = (o: object) => Promise<FileSystemFileHandle[]>;
 type SavePicker = (o: object) => Promise<FileSystemFileHandle>;
@@ -17,6 +17,11 @@ export const pickPdfs = (multiple: boolean) => pick(multiple, PDF_TYPE);
 export const pickPictures = () => pick(true, PICTURE_TYPE);
 
 async function pick(multiple: boolean, type: FileType): Promise<File[]> {
+  // Not an <input> in the desktop app: on a Mac, choosing a HEIC photo there does nothing.
+  if (isNative) {
+    const extensions = Object.values(type.accept).flat().map((e) => e.slice(1));
+    return (await pickFiles(type.description, extensions, multiple)).map((f) => f.file);
+  }
   if (w.showOpenFilePicker) {
     try {
       const handles = await w.showOpenFilePicker({ multiple, types: [type] });

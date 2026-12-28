@@ -13,10 +13,15 @@ const tauri = () =>
 
 const baseName = (path: string) => path.split(/[\\/]/).pop() ?? "Untitled.pdf";
 
+const mimeType = (path: string) => {
+  const ext = path.split(".").pop()!.toLowerCase();
+  return ext === "pdf" ? "application/pdf" : `image/${{ jpg: "jpeg", tif: "tiff" }[ext] ?? ext}`;
+};
+
 export async function readFile(path: string): Promise<File> {
   const { fs } = await tauri();
   const bytes = await fs.readFile(path);
-  return new File([bytes], baseName(path), { type: "application/pdf" });
+  return new File([bytes], baseName(path), { type: mimeType(path) });
 }
 
 export interface OpenedFile {
@@ -26,9 +31,11 @@ export interface OpenedFile {
 const readAll = (paths: string[]): Promise<OpenedFile[]> => Promise.all(paths.map(async (path) => ({ file: await readFile(path), ref: { path } })));
 
 // Native open dialog. The files stay readable in later sessions (tauri-plugin-persisted-scope).
-export async function pickFiles(): Promise<OpenedFile[]> {
+export async function pickFiles(name = "PDF", extensions = ["pdf"], multiple = true): Promise<OpenedFile[]> {
   const { dialog } = await tauri();
-  return readAll((await dialog.open({ multiple: true, filters: [{ name: "PDF", extensions: ["pdf"] }] })) ?? []);
+  // GTK tells capitals apart, and cameras write .JPG.
+  if (isLinuxApp) extensions = extensions.flatMap((e) => [e, e.toUpperCase()]);
+  return readAll([(await dialog.open({ multiple, filters: [{ name, extensions }] })) ?? []].flat());
 }
 
 // Gives the user a file: a save dialog in the desktop app, a download in a browser.

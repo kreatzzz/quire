@@ -13,6 +13,7 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 - Fixed: presenting or going full screen closed the Linux app on Ubuntu 22.04.
 - Fixed: Ctrl+Shift+Tab goes to the previous tab in the Linux app too.
 - Fixed: saving a large file froze the Windows app, for 19 seconds with a 28 MB file.
+- Fixed: the Linux app's Open dialog hid files ending in capitals, like `.PDF`.
 
 ## [0.1.2]
 
