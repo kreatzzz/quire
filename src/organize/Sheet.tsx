@@ -39,3 +39,4 @@ export const sheetTitle = "text-[17px] font-semibold tracking-[-0.02em] text-ink
 export const sheetButton = "h-8 rounded-full px-4 text-[13px] font-medium transition-transform active:scale-[0.97] disabled:opacity-40";
 export const quietButton = `${sheetButton} bg-surface-2 text-ink hover:bg-surface-3`;
 export const primaryButton = `${sheetButton} bg-accent text-accent-ink`;
+export const sheetField = "h-8 rounded-[9px] bg-surface-2 px-2.5 text-[13px] text-ink outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent/50";

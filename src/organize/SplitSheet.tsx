@@ -5,30 +5,10 @@ import { Segmented } from "../ui/IconButton";
 import { splitDocument } from "./actions";
 import { baseName } from "./files";
 import { closeSheet } from "./Host";
-import { primaryButton, quietButton, Sheet, sheetTitle } from "./Sheet";
+import { parseRanges, span, type Part } from "./ranges";
+import { primaryButton, quietButton, Sheet, sheetField, sheetTitle } from "./Sheet";
 
 type Mode = "every" | "ranges" | "bookmarks";
-type Part = { name: string; pages: number[] };
-
-const span = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-const field = "h-8 rounded-[9px] bg-surface-2 px-2.5 text-[13px] text-ink outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent/50";
-
-// "1-3, 4-9, 12" → page index lists, or a problem in words.
-export function parseRanges(text: string, count: number): Part[] | string {
-  const parts: Part[] = [];
-  for (const raw of text.split(/[,;]/)) {
-    const t = raw.trim();
-    if (!t) continue;
-    const m = /^(\d+)\s*(?:[-–—]\s*(\d+)?)?$/.exec(t);
-    if (!m) return `“${t}” isn't a page or range`;
-    const a = Number(m[1]);
-    const b = m[2] ? Number(m[2]) : t.match(/[-–—]/) ? count : a;
-    if (a < 1 || b < a) return `“${t}” runs backwards`;
-    if (b > count) return `“${t}” goes past the last page (${count})`;
-    parts.push({ name: a === b ? `page ${a}` : `pages ${a}–${b}`, pages: span(a - 1, b - 1) });
-  }
-  return parts.length ? parts : "Type pages, such as 1-3, 4-9";
-}
 
 export default function SplitSheet() {
   const info = useStore((s) => s.info)!;
@@ -96,7 +76,7 @@ export default function SplitSheet() {
               value={every}
               onChange={(e) => setEvery(Number(e.target.value))}
               aria-label="Pages per file"
-              className={`${field} tabular w-16 text-right`}
+              className={`${sheetField} tabular w-16 text-right`}
               style={{ userSelect: "text" }}
             />
             {every === 1 ? "page" : "pages"}
@@ -109,7 +89,7 @@ export default function SplitSheet() {
             onChange={(e) => setRanges(e.target.value)}
             placeholder="1-3, 4-9"
             aria-label="Page ranges"
-            className={`${field} w-full`}
+            className={`${sheetField} w-full`}
             style={{ userSelect: "text" }}
           />
         )}

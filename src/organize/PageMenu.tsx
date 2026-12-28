@@ -2,6 +2,7 @@
 // or from the Pages panel header. Portalled: blurred surfaces never nest.
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { openTools } from "../tools/actions";
 import { isMac, MOD } from "../ui/IconButton";
 import {
   deletePages,
@@ -42,6 +43,7 @@ export const documentItems: Item[] = [
   { label: "Combine files…", run: () => void openCombine() },
   { label: "Split document…", run: openSplit },
   { label: "Reduce file size…", run: openOptimize },
+  { label: "All tools…", run: openTools },
 ];
 
 export function PageMenu({ at, items, onClose }: { at: { x: number; y: number }; items: Item[]; onClose: () => void }) {

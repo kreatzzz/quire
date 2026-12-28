@@ -6,7 +6,7 @@ import { engine } from "../engine/client";
 import type { DocInfo, Rect } from "../engine/types";
 import { get, set, textChanged, toast, viewer } from "../store";
 import type { Structure } from "./engine";
-import { baseName, cleanName, pickPdfs, saveMany } from "./files";
+import { baseName, cleanName, pdfBlob, pickPdfs, saveMany } from "./files";
 import { getOrg, setOrg, targetPages, type OrganizeSheet } from "./state";
 
 // Structure key per tab, to tell whether an undo moved pages.
@@ -69,7 +69,7 @@ export function confirmSheet(sheet: Omit<Extract<OrganizeSheet, { kind: "confirm
 }
 
 // Page edits rewrite what signers signed; say so once per tab before the first one.
-async function allowed(): Promise<boolean> {
+export async function allowed(): Promise<boolean> {
   const s = get();
   if (s.status !== "ready" || !s.info || s.activeTab === null) return false;
   if (s.revision) {
@@ -91,7 +91,7 @@ async function allowed(): Promise<boolean> {
   return ok;
 }
 
-async function run(fn: () => Promise<void>) {
+export async function run(fn: () => Promise<void>) {
   try {
     await fn();
   } catch (e) {
@@ -202,7 +202,7 @@ export async function extractPages(pages = targetPages()) {
   try {
     const data = await engine.extractPages(pages);
     const name = `${baseName(fileName)} (${describePages(pages)}).pdf`;
-    await openFile(new File([data as Uint8Array<ArrayBuffer>], cleanName(name.replace(/\.pdf$/, "")) + ".pdf", { type: "application/pdf" }));
+    await openFile(new File([data as Uint8Array<ArrayBuffer>], cleanName(name.replace(/\.pdf$/, "")) + ".pdf", { type: "application/pdf" }), undefined, undefined, true);
   } catch (e) {
     toast(`Couldn't extract pages: ${e instanceof Error ? e.message : e}`, "warn");
   }
@@ -212,7 +212,7 @@ export async function extractPages(pages = targetPages()) {
 export async function combineFiles(files: File[]): Promise<boolean> {
   try {
     const data = await engine.combine(await Promise.all(files.map(async (f) => ({ name: f.name, data: await f.arrayBuffer() }))));
-    await openFile(new File([data as Uint8Array<ArrayBuffer>], `${cleanName(baseName(files[0].name))} (combined).pdf`, { type: "application/pdf" }));
+    await openFile(new File([data as Uint8Array<ArrayBuffer>], `${cleanName(baseName(files[0].name))} (combined).pdf`, { type: "application/pdf" }), undefined, undefined, true);
     return true;
   } catch (e) {
     toast(e instanceof Error ? e.message : String(e), "warn");
@@ -224,7 +224,7 @@ export async function splitDocument(parts: { name: string; pages: number[] }[]):
   const datas = await engine.splitPages(parts.map((p) => p.pages));
   let where: string | null;
   try {
-    where = await saveMany(parts.map((p, k) => ({ name: `${cleanName(p.name)}.pdf`, data: datas[k] })));
+    where = await saveMany(parts.map((p, k) => ({ name: `${cleanName(p.name)}.pdf`, data: async () => pdfBlob(datas[k]) })));
   } catch {
     toast("Couldn't save every file there. Try another folder.", "warn");
     return false;

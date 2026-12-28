@@ -15,6 +15,7 @@ import { TabSheets } from "./ui/TabSheets";
 import { MarkupHost } from "./markup/Host";
 import { OrganizeHost } from "./organize/Host";
 import { rotatePages } from "./organize/actions";
+import { openPictures } from "./tools/actions";
 import { TopBar } from "./ui/TopBar";
 import { copySelection } from "./viewer/SelectionBar";
 import { Viewer } from "./viewer/Viewer";
@@ -231,6 +232,8 @@ export function App() {
       type Item = DataTransferItem & { getAsFileSystemHandle?: () => Promise<FileSystemHandle | null> };
       const dt = e.dataTransfer;
       if (!dt) return;
+      const dropped = [...dt.files];
+      if (dropped.length && dropped.every((f) => f.type.startsWith("image/"))) return void openPictures(dropped);
       // Keep a handle when the browser offers one, so recents can reopen the file.
       // Handles must be asked for during the event; each file opens in its own tab.
       const drops = [...dt.files].map((f, i) => ({ f, handle: isNative ? undefined : (dt.items[i] as Item | undefined)?.getAsFileSystemHandle?.() }));

@@ -16,6 +16,7 @@ import {
   rotatePages,
   startCrop,
 } from "./actions";
+import { exportText, openPictures, openTool, openTools, removePassword } from "../tools/actions";
 import { targetPages } from "./state";
 
 export function organizeCommands(): Command[] {
@@ -37,5 +38,13 @@ export function organizeCommands(): Command[] {
     { id: "combine", title: "Combine files…", group: "File", run: () => void openCombine() },
     { id: "split", title: "Split document…", group: "File", needsDoc: true, run: openSplit },
     { id: "optimize", title: "Reduce file size…", group: "File", needsDoc: true, run: openOptimize },
+    { id: "tools", title: "All tools…", group: "File", run: openTools },
+    { id: "pictures", title: "Pictures to PDF…", group: "File", run: () => void openPictures() },
+    { id: "export-pictures", title: "Pages to pictures…", group: "File", needsDoc: true, run: () => void openTool("export") },
+    { id: "export-text", title: "Save text…", group: "File", needsDoc: true, run: () => void exportText() },
+    { id: "protect", title: "Add a password…", group: "File", needsDoc: true, run: () => void openTool("protect") },
+    { id: "unprotect", title: "Remove the password…", group: "File", needsDoc: true, run: () => void removePassword() },
+    { id: "page-numbers", title: "Add page numbers…", group, needsDoc: true, run: () => void openTool("numbers") },
+    { id: "watermark", title: "Add a watermark…", group, needsDoc: true, run: () => void openTool("watermark") },
   ];
 }

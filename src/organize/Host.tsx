@@ -6,6 +6,12 @@ import { setOrg, useOrg, type OrganizeSheet } from "./state";
 const CombineSheet = lazy(() => import("./CombineSheet"));
 const SplitSheet = lazy(() => import("./SplitSheet"));
 const OptimizeSheet = lazy(() => import("./OptimizeSheet"));
+const ToolsSheet = lazy(() => import("../tools/ToolsSheet"));
+const PicturesSheet = lazy(() => import("../tools/PicturesSheet"));
+const ExportSheet = lazy(() => import("../tools/ExportSheet"));
+const NumbersSheet = lazy(() => import("../tools/NumbersSheet"));
+const WatermarkSheet = lazy(() => import("../tools/WatermarkSheet"));
+const ProtectSheet = lazy(() => import("../tools/ProtectSheet"));
 const CropOverlay = lazy(() => import("./CropOverlay"));
 
 export const closeSheet = () => setOrg({ sheet: null });
@@ -40,6 +46,12 @@ export function OrganizeHost() {
       {sheet?.kind === "combine" && <CombineSheet initial={sheet.files} />}
       {sheet?.kind === "split" && <SplitSheet />}
       {sheet?.kind === "optimize" && <OptimizeSheet />}
+      {sheet?.kind === "tools" && <ToolsSheet />}
+      {sheet?.kind === "pictures" && <PicturesSheet initial={sheet.files} />}
+      {sheet?.kind === "export" && <ExportSheet />}
+      {sheet?.kind === "numbers" && <NumbersSheet />}
+      {sheet?.kind === "watermark" && <WatermarkSheet />}
+      {sheet?.kind === "protect" && <ProtectSheet />}
       {crop && <CropOverlay key={crop.page} page={crop.page} />}
     </Suspense>
   );

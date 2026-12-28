@@ -8,6 +8,12 @@ export type OrganizeSheet =
   | { kind: "combine"; files: File[] }
   | { kind: "split" }
   | { kind: "optimize" }
+  | { kind: "tools" }
+  | { kind: "pictures"; files: File[] }
+  | { kind: "export" }
+  | { kind: "numbers" }
+  | { kind: "watermark" }
+  | { kind: "protect" }
   | { kind: "confirm"; title: string; body: string; action: string; resolve: (ok: boolean) => void };
 
 export interface OrganizeState {
@@ -45,7 +51,7 @@ subscribeMain(() => {
   if (next === tab) return;
   tab = next;
   if (state.sheet?.kind === "confirm") state.sheet.resolve(false);
-  setOrg({ selection: [], anchor: null, crop: null, sheet: state.sheet?.kind === "combine" ? state.sheet : null });
+  setOrg({ selection: [], anchor: null, crop: null, sheet: state.sheet?.kind === "combine" || state.sheet?.kind === "pictures" ? state.sheet : null });
 });
 
 // The pages an action applies to: the selection while the Pages panel shows it, else the current page.

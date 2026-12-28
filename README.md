@@ -29,6 +29,7 @@ Quire runs on [MuPDF](https://mupdf.com), the engine behind SumatraPDF. It keeps
 - **Sign** with a digital ID (PAdES), or draw your signature and place it.
 - **Review** with highlights, notes, shapes, stamps and comment threads that Acrobat can read.
 - **Edit** by filling forms, redacting for real, and reordering, combining or splitting pages.
+- **Convert and protect** with pictures to PDF, pages to pictures, page numbers, watermarks and passwords.
 - **Find more** with text recognition for scans, document compare and read aloud.
 
 The [feature guide](docs/features.md) has the details and the known limits.

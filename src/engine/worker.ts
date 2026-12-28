@@ -25,7 +25,8 @@ import type {
   WorkerResponse,
 } from "./types";
 import type { DssData, RawSignature } from "./signatures";
-import { combinePdfs, organizeApi } from "../organize/engine";
+import { combinePdfs, organizeApi, type OrganizeCtx } from "../organize/engine";
+import { picturesToPdf, toolsApi } from "../tools/engine";
 import { markupApi, TextLayers } from "./markup";
 import { rebase } from "./rebase";
 
@@ -434,8 +435,8 @@ function ready(): OpenResult {
   return { kind: "ok", info: describe() };
 }
 
-// Page organizing (src/organize/engine.ts) reaches the active document through this.
-const organize = organizeApi({
+// Page organizing (src/organize/engine.ts) and tools (src/tools/engine.ts) reach the active document through this.
+const pdfContext = {
   pdf: () => {
     if (!pdf) throw new Error("Only PDF documents can be organized.");
     return pdf;
@@ -452,6 +453,16 @@ const organize = organizeApi({
   },
   fromPage,
   size: () => bytes.length,
+} satisfies OrganizeCtx;
+const organize = organizeApi(pdfContext);
+const tools = toolsApi({
+  ...pdfContext,
+  pageText: (i) => {
+    const text = readText(i);
+    const s = text.asText();
+    text.destroy();
+    return s;
+  },
 });
 
 // Shapes, stamps, threads, XFDF, OCR text and word lists (src/engine/markup.ts).
@@ -475,7 +486,9 @@ const markup = markupApi({
 const api = {
   ...organize,
   ...markup,
+  ...tools,
   combine: combinePdfs,
+  picturesToPdf,
 
   // Opens into slot `id` (default: the active one, replacing its document).
   // It never changes which document is active; the UI calls `activate`.

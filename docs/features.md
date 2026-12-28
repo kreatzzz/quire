@@ -27,6 +27,12 @@
 - **Navigation:** search with result previews, contents, thumbnails, document info and permissions, and a command palette (⌘K).
 - **Organize pages:** in the Pages panel, select thumbnails (click, Shift-click, ⌘/Ctrl-click, ⌘/Ctrl A) and drag them to reorder. Right-click for rotate, duplicate, delete, extract to a new tab, crop, and insert a blank page or another PDF's pages. Every change is one undo step. The first page change to a signed document says how many signatures it will invalidate.
 - **Combine, split, reduce:** combine several PDFs into one (in a new tab); split by every N pages, page ranges or top-level bookmarks into a chosen folder (or downloads); save a reduced copy with before and after sizes. All in the palette and the Pages panel's ⋯ menu.
+- **Tools:** the home screen's **Tools…** button, the palette and the Pages panel's ⋯ menu open one list of everything below and above. A tool that needs a document asks for one first.
+  - **Pictures to PDF:** JPG, PNG, WebP, GIF, BMP and TIFF, one per page, on A4, Letter or a page of the picture's own shape. Photos are turned the way the camera held them, and JPGs keep their quality.
+  - **Pages to pictures:** all pages, the selected ones or ranges, as PNG or JPG, at 150 or 300 dpi.
+  - **Page numbers and watermark:** drawn into every page as one undo step, the right way up on turned and cropped pages.
+  - **Add a password:** saves a copy encrypted with AES-256. **Remove password** saves an open copy of a document you have unlocked.
+  - **Save text:** the words of every page as a text file, recognised scans included.
 - **Markup (one Dock button):** rectangle, ellipse, line, arrow and text box, with colour, line width or text size. Drag to draw; with Select, drag a shape to move it or use its corner handle to resize. All are standard PDF annotations and every change can be undone.
 - **Stamps:** Approved, Not Approved, Draft, Final, Confidential, For Comment, and "Reviewed <date> by <name>". A click places one. Their appearance streams are drawn by Quire, so they look the same in other readers.
 - **Comment threads:** replies (/IRT) with author and date, and review status (Accepted, Rejected, Completed) stored as /State replies the way Acrobat does. The Comments panel groups threads and filters them by type and author. Your name is set at the foot of the panel.
@@ -48,6 +54,7 @@
 - Recent files reopen without a prompt only in Chromium browsers, which can keep file handles. Elsewhere, clicking a recent file asks you to pick it again.
 - OCR is set to English until another language is chosen, which downloads its data once (0.6–3.8 MB, from jsDelivr). It runs at 250 dpi, or 300 where that reads poorly, on all but two cores (six at most); the first sideways page takes three to four times as long. Handwriting, very small or broken print, vertical Japanese and Chinese, and pages mixing two languages read poorly. Text on a scan has no bold, so headings that are only bold are not found there. (tesseract.js 7 can't load in-memory language data, so Quire places downloads in tesseract's own IndexedDB cache.)
 - Contents found in the text can miss headings that look like body text, and can include bold lines that aren't headings in dense magazine-like layouts. Documents under three pages get none.
+- Watermarks can only use Latin letters. HEIC photos work only where the system can read them.
 - Compare looks at text only, word by word: it doesn't see images, layout or formatting. When two files differ in more than about 1,500 words, it compares page by page instead.
 - Read aloud uses the voices your system offers; some browsers report no word positions, and then whole sentences are highlighted.
 - Shapes on rotated pages are drawn unrotated. Replies have empty appearance streams, as in Acrobat, so other viewers show them only in their comment lists.

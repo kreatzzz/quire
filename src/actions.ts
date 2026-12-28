@@ -71,7 +71,8 @@ async function finishOpen(res: OpenResult, id = get().activeTab ?? 0) {
 }
 
 // Opens into a new tab, or shows the tab that already has this file.
-export async function openFile(file: File | Blob, name = (file as File).name ?? "Untitled.pdf", handle?: FileRef) {
+// `unsaved`: Quire just made this file, so closing it asks to save.
+export async function openFile(file: File | Blob, name = (file as File).name ?? "Untitled.pdf", handle?: FileRef, unsaved = false) {
   const key = recentKey(name, file.size);
   const dup = get().tabs.find((t) => files.get(t.id)?.key === key);
   if (dup) {
@@ -93,9 +94,10 @@ export async function openFile(file: File | Blob, name = (file as File).name ?? 
     const f = files.get(id);
     if (!f) return; // closed while reading
     f.original = buf.slice(0);
-    const res = await engine.open(buf, id);
+    const res = await engine.open(buf, id, unsaved);
     if (!files.has(id)) return void engine.close(id);
     await finishOpen(res, id);
+    if (unsaved) setFor(id, (s) => ({ history: { ...s.history, dirty: true } }));
     if (tabState(id)?.status === "ready") void remember(id, name, file.size, handle);
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
@@ -158,7 +160,7 @@ export async function openRecent(r: Recent, fallback: () => void) {
 
 type Picker = (o: object) => Promise<FileSystemFileHandle[]>;
 // Prefer the file system picker: it gives a handle, so recents can reopen the file.
-export async function pickFile(fallback: () => void) {
+export async function pickFile(fallback: () => void | Promise<void>) {
   if (isNative) {
     for (const { file, ref } of await pickFiles()) await openFile(file, file.name, ref);
     return;
@@ -169,7 +171,7 @@ export async function pickFile(fallback: () => void) {
     const handles = await pick({ multiple: true, types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }] });
     for (const handle of handles) await openFile(await handle.getFile(), handle.name, handle);
   } catch (e) {
-    if ((e as Error).name !== "AbortError") fallback();
+    if ((e as Error).name !== "AbortError") return fallback();
   }
 }
 

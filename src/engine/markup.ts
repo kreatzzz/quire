@@ -107,7 +107,7 @@ const font = (name: string) => {
 };
 
 // Width of `s` in em units of a standard-14 font.
-function measure(s: string, name = "Helvetica") {
+export function measure(s: string, name = "Helvetica") {
   const f = font(name);
   let w = 0;
   for (const ch of s) w += f.advanceGlyph(f.encodeCharacter(ch));
@@ -130,7 +130,7 @@ export function winAnsiHex(s: string) {
   return `<${out}>`;
 }
 
-const fontDict = (doc: mupdf.PDFDocument, base: string) =>
+export const fontDict = (doc: mupdf.PDFDocument, base: string) =>
   doc.addObject({ Type: doc.newName("Font"), Subtype: doc.newName("Type1"), BaseFont: doc.newName(base), Encoding: doc.newName("WinAnsiEncoding") });
 
 const n = (v: number) => (Math.round(v * 100) / 100).toString();

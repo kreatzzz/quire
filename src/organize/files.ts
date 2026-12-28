@@ -7,14 +7,19 @@ type OpenPicker = (o: object) => Promise<FileSystemFileHandle[]>;
 type SavePicker = (o: object) => Promise<FileSystemFileHandle>;
 type DirPicker = (o: object) => Promise<FileSystemDirectoryHandle>;
 const w = window as unknown as { showOpenFilePicker?: OpenPicker; showSaveFilePicker?: SavePicker; showDirectoryPicker?: DirPicker };
-const PDF_TYPE = { description: "PDF", accept: { "application/pdf": [".pdf"] } };
+type FileType = { description: string; accept: Record<string, string[]> };
+const PDF_TYPE: FileType = { description: "PDF", accept: { "application/pdf": [".pdf"] } };
+const PICTURE_TYPE: FileType = { description: "Pictures", accept: { "image/*": [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".avif", ".heic"] } };
 const aborted = (e: unknown) => (e as DOMException)?.name === "AbortError";
 
 // Resolves with no files when the picker is cancelled.
-export async function pickPdfs(multiple: boolean): Promise<File[]> {
+export const pickPdfs = (multiple: boolean) => pick(multiple, PDF_TYPE);
+export const pickPictures = () => pick(true, PICTURE_TYPE);
+
+async function pick(multiple: boolean, type: FileType): Promise<File[]> {
   if (w.showOpenFilePicker) {
     try {
-      const handles = await w.showOpenFilePicker({ multiple, types: [PDF_TYPE] });
+      const handles = await w.showOpenFilePicker({ multiple, types: [type] });
       return await Promise.all(handles.map((h) => h.getFile()));
     } catch (e) {
       if (aborted(e)) return [];
@@ -23,7 +28,7 @@ export async function pickPdfs(multiple: boolean): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "application/pdf,.pdf";
+    input.accept = Object.entries(type.accept).flat(2).join(",");
     input.multiple = multiple;
     input.onchange = () => resolve([...(input.files ?? [])]);
     input.oncancel = () => resolve([]);
@@ -31,7 +36,7 @@ export async function pickPdfs(multiple: boolean): Promise<File[]> {
   });
 }
 
-const pdfBlob = (data: Uint8Array) => new Blob([data as Uint8Array<ArrayBuffer>], { type: "application/pdf" });
+export const pdfBlob = (data: Uint8Array) => new Blob([data as Uint8Array<ArrayBuffer>], { type: "application/pdf" });
 
 // Resolves false when the picker was cancelled, and rejects when the desktop app can't write there.
 export async function saveAs(data: Uint8Array, name: string): Promise<boolean> {
@@ -52,15 +57,17 @@ export async function saveAs(data: Uint8Array, name: string): Promise<boolean> {
 }
 
 // Several files into a chosen folder, or downloaded one after another.
-// Resolves with where they went, or null when cancelled.
-export async function saveMany(files: { name: string; data: Uint8Array }[]): Promise<string | null> {
+// Each is made only when its turn comes, so many large files don't fill the memory.
+// Resolves with where they went, or null when cancelled. `next` runs after each; false stops.
+export async function saveMany(files: { name: string; data: () => Promise<Blob> }[], next: () => boolean = () => true): Promise<string | null> {
   if (w.showDirectoryPicker) {
     try {
       const dir = await w.showDirectoryPicker({ mode: "readwrite" });
       for (const f of files) {
         const out = await (await dir.getFileHandle(f.name, { create: true })).createWritable();
-        await out.write(pdfBlob(f.data));
+        await out.write(await f.data());
         await out.close();
+        if (!next()) break;
       }
       return dir.name;
     } catch (e) {
@@ -69,7 +76,8 @@ export async function saveMany(files: { name: string; data: Uint8Array }[]): Pro
     }
   }
   for (const f of files) {
-    await exportFile(pdfBlob(f.data), f.name);
+    await exportFile(await f.data(), f.name);
+    if (!next()) break;
     // Browsers drop downloads fired in the same instant.
     await new Promise((r) => setTimeout(r, 250));
   }
