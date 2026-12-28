@@ -83,7 +83,8 @@ export function SearchPanel() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              e.stopPropagation();
+              // Save, Tools and other ⌘/Ctrl shortcuts still reach the app; the ones that edit text stay here.
+              if (!(e.metaKey || e.ctrlKey) || /^[acvxyz]$/i.test(e.key)) e.stopPropagation();
               if (e.key === "Enter") {
                 if (draft !== query) void search(draft);
                 else stepHit(e.shiftKey ? -1 : 1);

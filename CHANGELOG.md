@@ -11,6 +11,7 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 - Combined, extracted and newly made documents ask to be saved before they close.
 - Esc closes every tool sheet, also when nothing in it is selected, and Tab stays inside it.
 - Marking something for redaction opens the panel with **Apply redactions**, so a file isn't shared with the marked words still in it.
+- Fixed: ⌘/Ctrl S and other shortcuts did nothing while the cursor was in the Find box.
 - Fixed: Compare could do nothing when it had to ask for both files.
 - Fixed: presenting or going full screen closed the Linux app on Ubuntu 22.04.
 - Fixed: Ctrl+Shift+Tab goes to the previous tab in the Linux app too.
