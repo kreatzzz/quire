@@ -27,6 +27,19 @@ export function Sheet({
   useEffect(() => {
     if (!form.current!.contains(document.activeElement)) form.current!.focus();
   }, [form]);
+  // A button that greys out while it works loses the focus, so keys are heard from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!form.current!.contains(e.target as Node)) e.stopPropagation(); // not a shortcut for the page behind
+      if (e.key === "Escape") onClose();
+      if (e.key === "Tab") {
+        e.preventDefault();
+        cycleFocus(form.current!, e.shiftKey);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [form, onClose]);
   return (
     <div className="scrim fixed inset-0 z-50 flex items-start justify-center bg-black/10 pt-[72px]" onPointerDown={onClose}>
       <form
@@ -36,14 +49,7 @@ export function Sheet({
         aria-label={label}
         className="glass animate-rise relative flex items-start justify-center overflow-clip rounded-[22px] outline-none"
         onPointerDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === "Escape") onClose();
-          if (e.key === "Tab") {
-            e.preventDefault();
-            cycleFocus(e.currentTarget, e.shiftKey);
-          }
-        }}
+        onKeyDown={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
           onSubmit?.();
