@@ -15,7 +15,8 @@ const baseName = (path: string) => path.split(/[\\/]/).pop() ?? "Untitled.pdf";
 
 const mimeType = (path: string) => {
   const ext = path.split(".").pop()!.toLowerCase();
-  return ext === "pdf" ? "application/pdf" : `image/${{ jpg: "jpeg", tif: "tiff" }[ext] ?? ext}`;
+  if (ext === "pdf") return "application/pdf";
+  return /^(jpe?g|png|webp|gif|bmp|tiff?|avif|hei[cf])$/.test(ext) ? `image/${{ jpg: "jpeg", tif: "tiff" }[ext] ?? ext}` : "";
 };
 
 export async function readFile(path: string): Promise<File> {
@@ -105,6 +106,23 @@ export function onOpenFiles(cb: (files: OpenedFile[]) => void): () => void {
     cancelled = true;
     stop?.();
   };
+}
+
+// Files dropped on the Linux window. WebKitGTK tells a page about the drop but not which files,
+// so there the window receives them (src-tauri/tauri.linux.conf.json).
+export function onDropFiles(over: (on: boolean) => void, drop: (files: OpenedFile[]) => void, failed: () => void): () => void {
+  if (!isLinuxApp) return () => {};
+  const stop = import("@tauri-apps/api/webview").then(({ getCurrentWebview }) =>
+    getCurrentWebview().onDragDropEvent(({ payload: e }) => {
+      if (e.type === "enter") over(e.paths.length > 0);
+      else if (e.type === "leave") over(false);
+      else if (e.type === "drop") {
+        over(false);
+        if (e.paths.length) readAll(e.paths).then(drop, failed);
+      }
+    }),
+  );
+  return () => void stop.then((f) => f());
 }
 
 if (isNative) {

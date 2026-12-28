@@ -14,6 +14,7 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 - Fixed: ⌘/Ctrl S and other shortcuts did nothing while the cursor was in the Find box.
 - Fixed: Compare could do nothing when it had to ask for both files.
 - Fixed: presenting or going full screen closed the Linux app on Ubuntu 22.04.
+- Fixed: dropping files on the window did nothing in the Linux app.
 - Fixed: Ctrl+Shift+Tab goes to the previous tab in the Linux app too.
 - Fixed: the Linux app's Open dialog hid files ending in capitals, like `.PDF`.
 

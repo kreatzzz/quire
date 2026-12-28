@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { closeDocument, currentRecent, cycleTab, deleteAnnot, openFile, pickFile, present, print, quit, redo, reopenClosedTab, save, stepHit, stopPresenting, toggleFullscreen, undo } from "./actions";
 import { patchRecent } from "./recents";
-import { isNative, onOpenFiles, onWindowClose } from "./native";
-import { get, set, subscribe, tabState, useStore, viewer } from "./store";
+import { isNative, onDropFiles, onOpenFiles, onWindowClose } from "./native";
+import { get, set, subscribe, tabState, toast, useStore, viewer } from "./store";
 import { AppSheetHost } from "./ui/AppSheetHost";
 import { SigningHost } from "./signing/SigningHost";
 import { CommandPalette } from "./ui/CommandPalette";
@@ -154,6 +154,8 @@ function onKey(e: KeyboardEvent, openPicker: () => void) {
   if (fn) run(fn);
 }
 
+const allPictures = (files: File[]) => files.length > 0 && files.every((f) => f.type.startsWith("image/"));
+
 export function App() {
   useTheme();
   const status = useStore((s) => s.status);
@@ -236,7 +238,7 @@ export function App() {
       const dt = e.dataTransfer;
       if (!dt) return;
       const dropped = [...dt.files];
-      if (dropped.length && dropped.every((f) => f.type.startsWith("image/"))) return void openPictures(dropped);
+      if (allPictures(dropped)) return void openPictures(dropped);
       // Keep a handle when the browser offers one, so recents can reopen the file.
       // Handles must be asked for during the event; each file opens in its own tab.
       const drops = [...dt.files].map((f, i) => ({ f, handle: isNative ? undefined : (dt.items[i] as Item | undefined)?.getAsFileSystemHandle?.() }));
@@ -251,7 +253,17 @@ export function App() {
     window.addEventListener("dragleave", leave);
     window.addEventListener("dragover", over);
     window.addEventListener("drop", drop);
+    const stop = onDropFiles(
+      setDragging,
+      async (files) => {
+        const list = files.map((f) => f.file);
+        if (allPictures(list)) return openPictures(list);
+        for (const { file, ref } of files) await openFile(file, file.name, ref);
+      },
+      () => toast("Couldn't read what you dropped", "warn"),
+    );
     return () => {
+      stop();
       window.removeEventListener("dragenter", enter);
       window.removeEventListener("dragleave", leave);
       window.removeEventListener("dragover", over);
