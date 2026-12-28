@@ -4,6 +4,8 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.1.2]
+
 - Scanned documents are read by themselves, in the background, starting with the page you are on and the contents pages. Several pages are read at once with a faster model, so a book takes a fraction of the time, and each scan is read only once.
 - Text recognition comes with Quire: English needs no download. Other languages download once, when you choose them under **Text recognition…**.
 - Reading a scan no longer marks the document as edited or adds to Undo. Saving a copy still includes the text, except in signed files.
@@ -42,6 +44,7 @@ The first release.
 - **Tools:** text recognition, document compare and read aloud.
 - **Apps:** Windows, macOS and Linux installers, and an installable web app that works offline.
 
-[Unreleased]: https://github.com/kreatzzz/quire/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/kreatzzz/quire/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/kreatzzz/quire/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/kreatzzz/quire/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/kreatzzz/quire/releases/tag/v0.1.0
