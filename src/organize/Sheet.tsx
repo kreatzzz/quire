@@ -32,7 +32,7 @@ export function Sheet({
     const onKey = (e: KeyboardEvent) => {
       if (!form.current!.contains(e.target as Node)) e.stopPropagation(); // not a shortcut for the page behind
       if (e.key === "Escape") onClose();
-      if (e.key === "Tab") {
+      if (e.code === "Tab") {
         e.preventDefault();
         cycleFocus(form.current!, e.shiftKey);
       }

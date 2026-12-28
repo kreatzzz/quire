@@ -50,7 +50,8 @@ function onKey(e: KeyboardEvent, openPicker: () => void) {
   const mod = e.metaKey || e.ctrlKey;
   const s = get();
   const ready = s.status === "ready";
-  const k = e.key.toLowerCase();
+  // WebKitGTK calls Shift+Tab "Unidentified"; its code is right.
+  const k = e.code === "Tab" ? "tab" : e.key.toLowerCase();
   const run = (fn: () => void) => {
     e.preventDefault();
     fn();

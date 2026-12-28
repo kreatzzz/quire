@@ -11,6 +11,7 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 - Combined, extracted and newly made documents ask to be saved before they close.
 - Esc closes every tool sheet, also when nothing in it is selected, and Tab stays inside it.
 - Fixed: presenting or going full screen closed the Linux app on Ubuntu 22.04.
+- Fixed: Ctrl+Shift+Tab goes to the previous tab in the Linux app too.
 
 ## [0.1.2]
 
