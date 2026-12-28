@@ -410,7 +410,7 @@ export function markupApi(ctx: MarkupCtx) {
       state: state.isString() ? state.asString() : undefined,
       width: kind === "Square" || kind === "Circle" || kind === "Line" || kind === "Ink" ? safe(() => a.getBorderWidth(), 1) : undefined,
       fontSize: kind === "FreeText" ? safe(() => a.getDefaultAppearance().size, 12) : undefined,
-      created: safe(() => a.getCreationDate().getTime(), undefined),
+      created: safe(() => dated(a.getCreationDate()), undefined),
     };
   }
 
@@ -979,6 +979,9 @@ export function markupApi(ctx: MarkupCtx) {
 }
 
 const XFDF_TYPES = new Set(["Text", "FreeText", "Line", "Square", "Circle", "Highlight", "Underline", "Squiggly", "StrikeOut", "Ink", "Stamp"]);
+
+// MuPDF gives a moment before 1970 when a mark carries no date.
+export const dated = (d: Date) => (d.getTime() > 0 ? d.getTime() : undefined);
 
 function safe<T>(fn: () => T, fallback: T): T {
   try {

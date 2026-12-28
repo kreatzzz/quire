@@ -27,7 +27,7 @@ import type {
 import type { DssData, RawSignature } from "./signatures";
 import { combinePdfs, organizeApi, type OrganizeCtx } from "../organize/engine";
 import { picturesToPdf, toolsApi } from "../tools/engine";
-import { markupApi, TextLayers } from "./markup";
+import { dated, markupApi, TextLayers } from "./markup";
 import { rebase } from "./rebase";
 
 // The ACTIVE document. Each open tab has a slot; `activate` swaps these
@@ -345,7 +345,7 @@ function annotInfo(i: number, a: mupdf.PDFAnnotation, index: number): AnnotInfo 
     contents: safe(() => a.getContents(), ""),
     author: safe(() => (a.hasAuthor() ? a.getAuthor() : ""), ""),
     color: safe(() => toRGB(a.getColor()), null),
-    modified: safe(() => a.getModificationDate().getTime(), undefined),
+    modified: safe(() => dated(a.getModificationDate()), undefined),
     // Replies and hidden state markers are listed under their parent, never drawn.
     hidden: safe(() => (a.getFlags() & 2) !== 0 || a.getObject().get("IRT").isIndirect(), false),
   };
