@@ -46,8 +46,9 @@ const screen = () => window.innerHeight * 0.85;
 // Sumatra's keys: single letters for reading, modifiers for everything else.
 function onKey(e: KeyboardEvent, openPicker: () => void) {
   const t = e.target as HTMLElement;
-  if (t.closest("input, textarea, select, [contenteditable]")) return;
   const mod = e.metaKey || e.ctrlKey;
+  // In a text field, only ⌘/Ctrl shortcuts that don't edit text.
+  if (t.closest("input, textarea, select, [contenteditable]") && (!mod || e.altKey || /^[acvxyz]$/i.test(e.key))) return;
   const s = get();
   const ready = s.status === "ready";
   // WebKitGTK calls Shift+Tab "Unidentified"; its code is right.
