@@ -4,6 +4,8 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.1.3]
+
 - **Tools** in the top bar (⌘/Ctrl E) puts every everyday tool in one place, each with an icon, and you can search them. The common ones are on the home screen. A tool asks for a file when none is open.
 - New tools: pictures to PDF, pages to pictures (PNG or JPG), page numbers, watermark, add or remove a password, and save the text. They all work offline. A scanned TIFF with several pages keeps them all.
 - Page numbers and Watermark preview the current page as you choose. Tool sheets glide from one to the next, dropped files settle into place, and saving many pictures shows its progress.
@@ -59,7 +61,8 @@ The first release.
 - **Tools:** text recognition, document compare and read aloud.
 - **Apps:** Windows, macOS and Linux installers, and an installable web app that works offline.
 
-[Unreleased]: https://github.com/kreatzzz/quire/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/kreatzzz/quire/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/kreatzzz/quire/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/kreatzzz/quire/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/kreatzzz/quire/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/kreatzzz/quire/releases/tag/v0.1.0
