@@ -3,7 +3,8 @@
 
 export const isNative = "__TAURI_INTERNALS__" in window;
 // WebKitGTK often draws without a GPU, where blurring the toolbars takes seconds a frame.
-if (isNative && navigator.userAgent.includes("Linux")) document.documentElement.dataset.solid = "";
+const isLinuxApp = isNative && navigator.userAgent.includes("Linux");
+if (isLinuxApp) document.documentElement.dataset.solid = "";
 
 const tauri = () =>
   Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event"), import("@tauri-apps/plugin-fs"), import("@tauri-apps/plugin-dialog")]).then(
@@ -60,6 +61,15 @@ export function onWindowClose(cb: () => void): () => void {
   return () => void stop.then((f) => f());
 }
 export const closeWindow = () => import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().destroy());
+
+// Full screen. WebKitGTK 2.50 (Ubuntu 22.04) crashes when the page asks for it, so in the Linux app the window does it.
+const appWindow = () => import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow());
+export const isFullscreen = async () => (isLinuxApp ? (await appWindow()).isFullscreen() : !!document.fullscreenElement);
+export async function setFullscreen(on: boolean) {
+  if (isLinuxApp) return (await appWindow()).setFullscreen(on);
+  if (on) return document.documentElement.requestFullscreen?.().catch(() => {});
+  if (document.fullscreenElement) return document.exitFullscreen();
+}
 
 // CORS-free fetch for revocation (OCSP/CRL) and timestamp requests. Plain fetch on the web.
 export async function fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {

@@ -10,6 +10,7 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 - Dropping pictures on the window offers to make a PDF of them.
 - Combined, extracted and newly made documents ask to be saved before they close.
 - Esc closes every tool sheet, also when nothing in it is selected, and Tab stays inside it.
+- Fixed: presenting or going full screen closed the Linux app on Ubuntu 22.04.
 
 ## [0.1.2]
 

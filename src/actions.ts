@@ -3,7 +3,7 @@ import { markOpen } from "./perf";
 import type { OpenResult, Point, Quad, Rect, RGB } from "./engine/types";
 import { putFavorite, type Favorite } from "./favorites";
 import { refreshAfterHistory } from "./organize/actions";
-import { closeWindow, exportFile, isNative, pickFiles } from "./native";
+import { closeWindow, exportFile, isFullscreen, isNative, pickFiles, setFullscreen } from "./native";
 import { fileFromHandle, getRecent, patchRecent, putRecent, recentKey, type FileRef, type Recent } from "./recents";
 import { verifyOptions } from "./signing/trustPrefs";
 import { bumpPages, dropSnapshot, get, set, setFor, swapTab, tabState, textChanged, toast, viewer } from "./store";
@@ -354,20 +354,17 @@ export function present() {
   if (s.presenting || s.status !== "ready") return;
   beforePresent = { zoom: s.zoom, fit: s.fit, panel: s.panel };
   set({ presenting: true, panel: null, textSel: null, selected: null, viewMenu: null });
-  void document.documentElement.requestFullscreen?.().catch(() => {});
+  void setFullscreen(true);
 }
 
 export function stopPresenting() {
   if (!get().presenting) return;
   set({ presenting: false, ...(beforePresent ?? {}) });
   beforePresent = null;
-  if (document.fullscreenElement) void document.exitFullscreen();
+  void setFullscreen(false);
 }
 
-export function toggleFullscreen() {
-  if (document.fullscreenElement) void document.exitFullscreen();
-  else void document.documentElement.requestFullscreen?.().catch(() => {});
-}
+export const toggleFullscreen = async () => setFullscreen(!(await isFullscreen()));
 
 export async function unlock(password: string) {
   const res = await engine.authenticate(password);
