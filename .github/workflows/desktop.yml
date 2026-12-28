@@ -20,7 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, runner: macos-latest, args: --target universal-apple-darwin }
+          # GitHub is often short of Apple silicon machines. An Intel one builds for both.
+          - { name: macOS, runner: macos-15-intel, args: --target universal-apple-darwin }
           - { name: Windows, runner: windows-latest }
           # The oldest supported Ubuntu, so the binaries run on older glibc versions.
           - { name: Linux x64, runner: ubuntu-22.04 }
