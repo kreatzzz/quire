@@ -712,11 +712,11 @@ const api = {
           p.applyRedactions(true);
           p.update();
           touched.push(i);
-          invalidate(i);
           layers.delete(i); // it may still hold the redacted words
         }
       }
     });
+    dropCaches(); // a loaded page still lists the marks that are gone
     return touched;
   },
 

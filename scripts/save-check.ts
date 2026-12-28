@@ -107,7 +107,10 @@ await note("before");
 await call("save", false);
 const words = (await call<string>("pageText", 0)).trim();
 await call("addRedactRect", 0, [0, 0, 2000, 2000]);
+const redactions = async () => (await call<{ kind: string }[]>("comments")).filter((c) => c.kind === "Redact").length;
+const marked = await redactions();
 await call("applyRedactions");
+check("applied redactions leave the list of marks", marked === 1 && (await redactions()) === 0);
 for (const time of ["first", "second"]) {
   const out = await call<Uint8Array>("save", false);
   const d = new mupdf.PDFDocument(out);
