@@ -501,13 +501,18 @@ export async function addMarkup(page: number, kind: "Highlight" | "Underline" | 
   if (!guard() || !quads.length) return;
   await engine.addMarkup(page, kind, quads, color ?? get().color);
   await afterEdit([page]);
+  if (kind === "Redact") showRedactions();
 }
 
 export async function addRedactRect(page: number, rect: Rect) {
   if (!guard()) return;
   await engine.addRedactRect(page, rect);
   await afterEdit([page]);
+  showRedactions();
 }
+
+// A mark removes nothing until it is applied. The panel says so and has the button.
+const showRedactions = () => set({ panel: "annotations" });
 
 export async function addNote(page: number, at: Point, text = "") {
   if (!guard()) return;
