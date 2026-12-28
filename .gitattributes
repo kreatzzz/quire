@@ -4,3 +4,4 @@
 bun.lock linguist-generated
 src-tauri/Cargo.lock linguist-generated
 public/trust/*.json linguist-generated -diff
+src-tauri/vendor/** linguist-vendored
