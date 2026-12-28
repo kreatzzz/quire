@@ -4,7 +4,7 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
-- **Tools…** on the home screen puts every everyday tool in one place, and asks for a file when none is open. It is also in the command palette and the Pages menu.
+- **Tools** in the top bar (⌘/Ctrl E) puts every everyday tool in one place, each with an icon, and you can search them. The common ones are on the home screen. A tool asks for a file when none is open.
 - New tools: pictures to PDF, pages to pictures (PNG or JPG), page numbers, watermark, add or remove a password, and save the text. They all work offline.
 - Page numbers and Watermark preview the current page as you choose. Tool sheets glide from one to the next, dropped files settle into place, and saving many pictures shows its progress.
 - Dropping pictures on the window offers to make a PDF of them.
@@ -15,6 +15,7 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 - Contents found in the text nest parts, chapters and sections properly, keep part titles that have no page number, and cope with numbers that a scan garbles.
 - The desktop app no longer asks "Allow this site to view and copy…" when you reopen a recent document. Documents opened with an earlier version have to be chosen once more.
 - The desktop app asks once whether to become your PDF app. macOS and Linux switch right away; Windows opens Settings, where you confirm it. **Make Quire your PDF app** on the home screen does the same at any time.
+- Esc closes every tool sheet, also when nothing in it is selected.
 - **Fixed: saving twice could damage the file.** Saving or printing, then editing and saving again without reopening, wrote a damaged file that could be missing edits. Undo after a save could bring back edits you had removed, and signing after printing could leave edits out.
 - The desktop app asks about unsaved edits before its window closes. It closed without asking before.
 - A save that fails says so and keeps the document open. "Unsaved" no longer clears after printing or saving a flattened copy.

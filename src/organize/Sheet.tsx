@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useSheetMotion } from "./sheetMotion";
 
 // The organizer's sheets drop from the top bar like the app's other sheets.
@@ -15,13 +16,18 @@ export function Sheet({
   children: React.ReactNode;
 }) {
   const form = useSheetMotion();
+  // Esc and Tab need the focus inside, also when no field asked for it.
+  useEffect(() => {
+    if (!form.current!.contains(document.activeElement)) form.current!.focus();
+  }, [form]);
   return (
     <div className="scrim fixed inset-0 z-50 flex items-start justify-center bg-black/10 pt-[72px]" onPointerDown={onClose}>
       <form
         ref={form}
+        tabIndex={-1}
         role="dialog"
         aria-label={label}
-        className="glass animate-rise relative flex items-start justify-center overflow-clip rounded-[22px]"
+        className="glass animate-rise relative flex items-start justify-center overflow-clip rounded-[22px] outline-none"
         onPointerDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           e.stopPropagation();

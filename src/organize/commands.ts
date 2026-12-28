@@ -38,7 +38,7 @@ export function organizeCommands(): Command[] {
     { id: "combine", title: "Combine files…", group: "File", run: () => void openCombine() },
     { id: "split", title: "Split document…", group: "File", needsDoc: true, run: openSplit },
     { id: "optimize", title: "Reduce file size…", group: "File", needsDoc: true, run: openOptimize },
-    { id: "tools", title: "All tools…", group: "File", run: openTools },
+    { id: "tools", title: "All tools…", group: "File", shortcut: `${MOD}E`, run: openTools },
     { id: "pictures", title: "Pictures to PDF…", group: "File", run: () => void openPictures() },
     { id: "export-pictures", title: "Pages to pictures…", group: "File", needsDoc: true, run: () => void openTool("export") },
     { id: "export-text", title: "Save text…", group: "File", needsDoc: true, run: () => void exportText() },

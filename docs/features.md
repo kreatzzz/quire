@@ -27,7 +27,7 @@
 - **Navigation:** search with result previews, contents, thumbnails, document info and permissions, and a command palette (⌘K).
 - **Organize pages:** in the Pages panel, select thumbnails (click, Shift-click, ⌘/Ctrl-click, ⌘/Ctrl A) and drag them to reorder. Right-click for rotate, duplicate, delete, extract to a new tab, crop, and insert a blank page or another PDF's pages. Every change is one undo step. The first page change to a signed document says how many signatures it will invalidate.
 - **Combine, split, reduce:** combine several PDFs into one (in a new tab); split by every N pages, page ranges or top-level bookmarks into a chosen folder (or downloads); save a reduced copy with before and after sizes. All in the palette and the Pages panel's ⋯ menu.
-- **Tools:** the home screen's **Tools…** button, the palette and the Pages panel's ⋯ menu open one list of everything below and above. A tool that needs a document asks for one first.
+- **Tools:** the **Tools** button in the top bar (⌘/Ctrl E), **All tools** on the home screen, the palette and the Pages panel's ⋯ menu open one list you can search ("merge", "compress" and "jpg" work too). The home screen shows the common ones. A tool that needs a document asks for one first.
   - **Pictures to PDF:** JPG, PNG, WebP, GIF, BMP and TIFF, one per page, on A4, Letter or a page of the picture's own shape. Photos are turned the way the camera held them, and JPGs keep their quality.
   - **Pages to pictures:** all pages, the selected ones or ranges, as PNG or JPG, at 150 or 300 dpi.
   - **Page numbers and watermark:** drawn into every page as one undo step, the right way up on turned and cropped pages.

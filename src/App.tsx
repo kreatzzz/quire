@@ -15,7 +15,7 @@ import { TabSheets } from "./ui/TabSheets";
 import { MarkupHost } from "./markup/Host";
 import { OrganizeHost } from "./organize/Host";
 import { rotatePages } from "./organize/actions";
-import { openPictures } from "./tools/actions";
+import { openPictures, openTools } from "./tools/actions";
 import { TopBar } from "./ui/TopBar";
 import { copySelection } from "./viewer/SelectionBar";
 import { Viewer } from "./viewer/Viewer";
@@ -82,6 +82,7 @@ function onKey(e: KeyboardEvent, openPicker: () => void) {
       o: openPicker,
       t: () => (e.shiftKey ? void reopenClosedTab(openPicker) : openPicker()),
       k: () => set({ palette: true }),
+      e: openTools,
       ...(s.tabs.length > 0 && { w: closeDocument }),
       ...(ready && {
         s: () => void save(),

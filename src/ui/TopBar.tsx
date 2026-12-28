@@ -1,7 +1,8 @@
-import { ChevronLeft, Command, Download, FolderOpen, Printer, Redo2, Undo2, X } from "lucide-react";
+import { ChevronLeft, Command, Download, FolderOpen, LayoutGrid, Printer, Redo2, Undo2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { closeRevision, closeTab, moveTab, print, redo, save, switchTab, undo } from "../actions";
 import { set, useStore, type Tab } from "../store";
+import { openTools } from "../tools/actions";
 import { IconButton, MOD } from "./IconButton";
 import { worst, type Verdict } from "./sigStatus";
 import { UpdateButton } from "./UpdateButton";
@@ -26,7 +27,7 @@ export function SignatureSeal() {
     <button
       onClick={() => set((s) => ({ panel: s.panel === "signatures" ? null : "signatures" }))}
       aria-pressed={open}
-      className={`glass animate-fade flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-transform active:scale-[0.97] ${seal.cls}`}
+      className={`glass animate-fade flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium whitespace-nowrap transition-transform active:scale-[0.97] ${seal.cls}`}
     >
       {seal.text}
       {sigs.length > 1 && <span className="tabular text-ink-3">{sigs.length}</span>}
@@ -121,6 +122,18 @@ export function TopBar({ onOpen }: { onOpen: () => void }) {
         </div>
       )}
 
+      {!revision && (
+        <button
+          onClick={openTools}
+          aria-label="Tools"
+          title={`Tools  ${MOD}E`}
+          className="glass pointer-events-auto flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium text-ink transition-transform active:scale-[0.97]"
+        >
+          <LayoutGrid size={16} strokeWidth={1.6} className="text-ink/75" />
+          <span className="max-[900px]:hidden">Tools</span>
+        </button>
+      )}
+
       {revision && (
         <div className="glass pointer-events-auto absolute left-1/2 flex h-10 -translate-x-1/2 items-center gap-1 rounded-full pr-4 pl-1 text-[12.5px]">
           <button
@@ -135,7 +148,7 @@ export function TopBar({ onOpen }: { onOpen: () => void }) {
 
       <div className="flex-1" />
 
-      <div className="pointer-events-auto flex items-center gap-2.5">
+      <div className="pointer-events-auto flex shrink-0 items-center gap-2.5">
         <UpdateButton className="glass animate-fade h-10 rounded-full px-4 text-[13px] text-accent" />
         <SignatureSeal />
         <div className="glass flex h-10 items-center gap-0.5 rounded-full px-1">

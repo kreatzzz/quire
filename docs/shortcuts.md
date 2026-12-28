@@ -5,6 +5,7 @@
 | ⌘/Ctrl O, S, P | Open, save a copy, print |
 | ⌘/Ctrl F or `/` | Find. Enter / Shift+Enter (or F3) steps through results |
 | ⌘/Ctrl K | Command palette (type a number to jump to that page) |
+| ⌘/Ctrl E | All tools |
 | ⌘/Ctrl T or O, ⌘/Ctrl W | Open in a new tab, close the tab |
 | Ctrl Tab / Ctrl ⇧Tab, Ctrl PgDn / PgUp | Next / previous tab |
 | ⌘/Ctrl ⇧T | Reopen the last closed tab |

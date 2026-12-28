@@ -1,13 +1,14 @@
 import { X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { lastSession, openFavorite, openRecent, restoreSession } from "../actions";
 import { favoriteTitle, useFavorites } from "../favorites";
 import { openAppSheet } from "../pwa";
 import { listRecents, removeRecent, type Recent } from "../recents";
 import { isNative } from "../native";
 import { openUpdates, useUpdates } from "../updates";
-import { openTools } from "../tools/actions";
 import { MOD } from "./IconButton";
+
+const HomeTools = lazy(() => import("../tools/HomeTools"));
 
 const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 function ago(t: number) {
@@ -87,18 +88,18 @@ export function EmptyState({ onOpen, error }: { onOpen: () => void; error: strin
       <div className={`mx-auto flex max-w-[880px] flex-col items-center px-8 ${hasRecents ? "pt-[12vh]" : "min-h-full justify-center"} pb-16`}>
         <h1 className="text-[28px] font-semibold tracking-[-0.025em] text-ink">Quire</h1>
         <p className="mt-1 text-[14px] text-ink-2">A quiet place to read, review and sign PDFs.</p>
-        <div className="mt-6 flex gap-2.5">
-          <button
-            onClick={onOpen}
-            className="flex h-10 items-center rounded-full bg-accent px-5 text-[14px] font-medium text-accent-ink shadow-[0_4px_14px_-6px_var(--accent)] transition-transform active:scale-[0.97]"
-          >
-            Open PDF…
-          </button>
-          <button onClick={openTools} className="flex h-10 items-center rounded-full bg-surface-2 px-5 text-[14px] font-medium text-ink transition-transform hover:bg-surface-3 active:scale-[0.97]">
-            Tools…
-          </button>
-        </div>
+        <button
+          onClick={onOpen}
+          className="mt-6 flex h-10 items-center rounded-full bg-accent px-5 text-[14px] font-medium text-accent-ink shadow-[0_4px_14px_-6px_var(--accent)] transition-transform active:scale-[0.97]"
+        >
+          Open PDF…
+        </button>
         <p className="mt-3 text-[12px] text-ink-3">or drop a file anywhere · {MOD}O</p>
+        <div className="mt-8 min-h-[74px] w-full max-w-[640px]">
+          <Suspense fallback={null}>
+            <HomeTools />
+          </Suspense>
+        </div>
         {session && (
           <button
             onClick={() => {
