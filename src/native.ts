@@ -3,7 +3,7 @@
 
 export const isNative = "__TAURI_INTERNALS__" in window;
 // WebKitGTK often draws without a GPU, where blurring the toolbars takes seconds a frame.
-export const isLinuxApp = isNative && navigator.userAgent.includes("Linux");
+const isLinuxApp = isNative && navigator.userAgent.includes("Linux");
 if (isLinuxApp) document.documentElement.dataset.solid = "";
 
 const tauri = () =>
