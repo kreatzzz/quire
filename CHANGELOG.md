@@ -9,7 +9,7 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 - Page numbers and Watermark preview the current page as you choose. Tool sheets glide from one to the next, dropped files settle into place, and saving many pictures shows its progress.
 - Dropping pictures on the window offers to make a PDF of them.
 - Combined, extracted and newly made documents ask to be saved before they close.
-- Esc closes every tool sheet, also when nothing in it is selected.
+- Esc closes every tool sheet, also when nothing in it is selected, and Tab stays inside it.
 
 ## [0.1.2]
 

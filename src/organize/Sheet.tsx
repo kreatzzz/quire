@@ -1,6 +1,13 @@
 import { useEffect } from "react";
 import { useSheetMotion } from "./sheetMotion";
 
+// Tab goes round inside the sheet, never to the page behind it.
+function cycleFocus(form: HTMLElement, back: boolean) {
+  const stops = [...form.querySelectorAll<HTMLElement>("input, button, [tabindex='0']")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && !el.closest("[inert]"));
+  const at = stops.indexOf(document.activeElement as HTMLElement);
+  (back ? stops.at(at < 0 ? -1 : at - 1) : stops[(at + 1) % stops.length])?.focus();
+}
+
 // The organizer's sheets drop from the top bar like the app's other sheets.
 export function Sheet({
   label,
@@ -32,6 +39,10 @@ export function Sheet({
         onKeyDown={(e) => {
           e.stopPropagation();
           if (e.key === "Escape") onClose();
+          if (e.key === "Tab") {
+            e.preventDefault();
+            cycleFocus(e.currentTarget, e.shiftKey);
+          }
         }}
         onSubmit={(e) => {
           e.preventDefault();
