@@ -1,5 +1,5 @@
 // Mounts the organizer's sheets and crop mode. The heavier ones load on first use.
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useDeferredValue } from "react";
 import { primaryButton, quietButton, Sheet, sheetTitle } from "./Sheet";
 import { setOrg, useOrg, type OrganizeSheet } from "./state";
 
@@ -38,7 +38,10 @@ function ConfirmSheet({ sheet }: { sheet: Extract<OrganizeSheet, { kind: "confir
 }
 
 export function OrganizeHost() {
-  const sheet = useOrg((s) => s.sheet);
+  // The current sheet stays until the next one has loaded, so one turns into the other. Closing is immediate.
+  const wanted = useOrg((s) => s.sheet);
+  const ready = useDeferredValue(wanted);
+  const sheet = wanted && ready;
   const crop = useOrg((s) => s.crop);
   return (
     <Suspense fallback={null}>

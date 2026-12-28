@@ -4,7 +4,7 @@ import { combineFiles } from "./actions";
 import { addFiles, FileOrder } from "./FileOrder";
 import { pickPdfs } from "./files";
 import { closeSheet } from "./Host";
-import { primaryButton, quietButton, Sheet, sheetButton, sheetTitle } from "./Sheet";
+import { primaryButton, quietButton, Sheet, sheetButton, sheetTitle, WorkLabel } from "./Sheet";
 
 export default function CombineSheet({ initial }: { initial: File[] }) {
   const [files, setFiles] = useState(initial);
@@ -36,7 +36,7 @@ export default function CombineSheet({ initial }: { initial: File[] }) {
           Cancel
         </button>
         <button autoFocus disabled={busy || files.length < 2} className={primaryButton}>
-          {busy ? "Combining…" : "Combine"}
+          <WorkLabel working={busy} idle="Combine" busy="Combining…" />
         </button>
       </div>
     </Sheet>

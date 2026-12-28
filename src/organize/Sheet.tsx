@@ -1,3 +1,5 @@
+import { useSheetMotion } from "./sheetMotion";
+
 // The organizer's sheets drop from the top bar like the app's other sheets.
 export function Sheet({
   label,
@@ -12,13 +14,14 @@ export function Sheet({
   width?: number;
   children: React.ReactNode;
 }) {
+  const form = useSheetMotion();
   return (
     <div className="scrim fixed inset-0 z-50 flex items-start justify-center bg-black/10 pt-[72px]" onPointerDown={onClose}>
       <form
+        ref={form}
         role="dialog"
         aria-label={label}
-        className="glass animate-rise flex max-h-[calc(100vh-96px)] max-w-[calc(100vw-32px)] flex-col rounded-[22px] p-5"
-        style={{ width }}
+        className="glass animate-rise relative flex items-start justify-center overflow-clip rounded-[22px]"
         onPointerDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           e.stopPropagation();
@@ -29,14 +32,29 @@ export function Sheet({
           onSubmit?.();
         }}
       >
-        {children}
+        <div className="relative flex max-h-[calc(100vh-96px)] max-w-[calc(100vw-32px)] shrink-0 flex-col p-5 [@media(max-height:460px)]:overflow-y-auto" style={{ width }}>
+          {children}
+        </div>
       </form>
     </div>
   );
 }
 
 export const sheetTitle = "text-[17px] font-semibold tracking-[-0.02em] text-ink";
-export const sheetButton = "h-8 rounded-full px-4 text-[13px] font-medium transition-transform active:scale-[0.97] disabled:opacity-40";
+export const sheetButton = "h-8 rounded-full px-4 text-[13px] font-medium transition-[transform,opacity,background-color] active:scale-[0.97] disabled:opacity-40";
 export const quietButton = `${sheetButton} bg-surface-2 text-ink hover:bg-surface-3`;
 export const primaryButton = `${sheetButton} bg-accent text-accent-ink`;
 export const sheetField = "h-8 rounded-[9px] bg-surface-2 px-2.5 text-[13px] text-ink outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent/50";
+
+// A button label that changes while it works. Both words hold their place, so the button keeps its width.
+export function WorkLabel({ working, idle, busy }: { working: boolean; idle: string; busy: string }) {
+  return (
+    <span className="grid justify-items-center">
+      {[idle, busy].map((text, k) => (
+        <span key={text} aria-hidden={working !== !!k} className={`col-start-1 row-start-1 transition-opacity ${working === !!k ? "" : "opacity-0"}`}>
+          {text}
+        </span>
+      ))}
+    </span>
+  );
+}

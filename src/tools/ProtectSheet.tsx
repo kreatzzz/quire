@@ -1,7 +1,7 @@
 // "Add a password": saves an encrypted copy. The open document stays as it is.
 import { useState } from "react";
 import { closeSheet } from "../organize/Host";
-import { primaryButton, quietButton, Sheet, sheetField, sheetTitle } from "../organize/Sheet";
+import { primaryButton, quietButton, Sheet, sheetField, sheetTitle, WorkLabel } from "../organize/Sheet";
 import { useStore } from "../store";
 import { protect } from "./actions";
 
@@ -31,7 +31,9 @@ export default function ProtectSheet() {
         <input type="password" autoComplete="new-password" maxLength={64} value={again} onChange={(e) => setAgain(e.target.value)} placeholder="Type it again" aria-label="Password again" className={sheetField} />
       </div>
       <p role="status" className={`mt-3 text-[12px] ${differs || error ? "text-warn-text" : "text-ink-3"}`}>
-        {differs ? "The passwords don't match." : (error ?? "Keep it somewhere safe. Nobody can recover a forgotten password.")}
+        <span key={differs ? "differs" : (error ?? "note")} className="animate-fade">
+          {differs ? "The passwords don't match." : (error ?? "Keep it somewhere safe. Nobody can recover a forgotten password.")}
+        </span>
       </p>
       {signed && <p className="mt-2 text-[12px] text-warn-text">The copy is rewritten, so its signatures will no longer verify.</p>}
       <div className="mt-5 flex justify-end gap-2">
@@ -39,7 +41,7 @@ export default function ProtectSheet() {
           Cancel
         </button>
         <button disabled={busy || !password || again !== password} className={primaryButton}>
-          {busy ? "Saving…" : "Save copy…"}
+          <WorkLabel working={busy} idle="Save copy…" busy="Saving…" />
         </button>
       </div>
     </Sheet>

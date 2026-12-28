@@ -1,7 +1,7 @@
 // "Pages to pictures": which pages, which format, how sharp.
 import { useRef, useState } from "react";
 import { closeSheet } from "../organize/Host";
-import { primaryButton, quietButton, Sheet, sheetField, sheetTitle } from "../organize/Sheet";
+import { primaryButton, quietButton, Sheet, sheetField, sheetTitle, WorkLabel } from "../organize/Sheet";
 import { parseRanges } from "../organize/ranges";
 import { targetPages } from "../organize/state";
 import { useStore } from "../store";
@@ -45,7 +45,7 @@ export default function ExportSheet() {
     <Sheet label="Pages to pictures" width={380} onClose={close} onSubmit={() => void save()}>
       <h2 className={sheetTitle}>Pages to pictures</h2>
       <p className="mt-1 text-[13px] text-ink-2">Save each page as a picture.</p>
-      <div className="mt-4 flex flex-col gap-2">
+      <div data-parts className="mt-4 flex flex-col gap-2">
         <Segmented
           label="Pages"
           value={which}
@@ -79,14 +79,21 @@ export default function ExportSheet() {
         />
       </div>
       <p role="status" className={`mt-3 min-h-[18px] text-[12px] ${problem ? "text-warn-text" : "text-ink-3"}`}>
-        {problem ?? (done !== null ? `Saved ${done} of ${pages.length}…` : pages.length === 1 ? "Makes 1 picture" : `Makes ${pages.length} pictures in a folder you choose`)}
+        <span key={problem ? "problem" : done !== null ? "saving" : "note"} className="animate-fade">
+          {problem ?? (done !== null ? `Saved ${done} of ${pages.length}…` : pages.length === 1 ? "Makes 1 picture" : `Makes ${pages.length} pictures in a folder you choose`)}
+        </span>
       </p>
+      {done !== null && pages.length > 1 && (
+        <div role="progressbar" aria-label="Pictures saved" aria-valuemax={pages.length} aria-valuenow={done} className="mt-2 h-[3px] shrink-0 overflow-hidden rounded-full bg-surface-3">
+          <div className="h-full origin-left rounded-full bg-accent transition-transform duration-300" style={{ transform: `scaleX(${done / pages.length})` }} />
+        </div>
+      )}
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" onClick={close} className={quietButton}>
-          {done !== null ? "Stop" : "Cancel"}
+          <WorkLabel working={done !== null} idle="Cancel" busy="Stop" />
         </button>
         <button disabled={done !== null || !!problem} className={primaryButton}>
-          {done !== null ? "Saving…" : "Save…"}
+          <WorkLabel working={done !== null} idle="Save…" busy="Saving…" />
         </button>
       </div>
     </Sheet>

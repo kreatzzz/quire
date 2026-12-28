@@ -4,6 +4,7 @@ import { closeSheet } from "../organize/Host";
 import { primaryButton, quietButton, Sheet, sheetField, sheetTitle } from "../organize/Sheet";
 import { Segmented } from "../ui/IconButton";
 import { addWatermark } from "./actions";
+import { PagePreview, WatermarkMark } from "./PagePreview";
 
 const STRENGTH = { light: 0.15, medium: 0.3, strong: 0.5 };
 // Letters the PDF standard fonts have. Anything else would come out as "?".
@@ -28,6 +29,7 @@ export default function WatermarkSheet() {
     >
       <h2 className={sheetTitle}>Watermark</h2>
       <p className="mt-1 text-[13px] text-ink-2">Text across every page. You can undo it.</p>
+      <PagePreview>{(page) => <WatermarkMark page={page} text={drawable ? text.trim() || "Confidential" : ""} diagonal={diagonal} opacity={STRENGTH[strength]} />}</PagePreview>
       <div className="mt-4 flex flex-col gap-2">
         <input autoFocus maxLength={60} value={text} onChange={(e) => setText(e.target.value)} placeholder="Confidential" aria-label="Watermark text" className={sheetField} style={{ userSelect: "text" }} />
         <Segmented
@@ -50,7 +52,7 @@ export default function WatermarkSheet() {
           onChange={setStrength}
         />
       </div>
-      <p className="mt-3 min-h-[18px] text-[12px] text-warn-text">{drawable ? "" : "Watermarks can only use Latin letters for now."}</p>
+      <p className="mt-3 min-h-[18px] text-[12px] text-warn-text">{!drawable && <span className="animate-fade">Watermarks can only use Latin letters for now.</span>}</p>
       <div className="mt-2 flex justify-end gap-2">
         <button type="button" onClick={closeSheet} className={quietButton}>
           Cancel

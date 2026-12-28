@@ -6,6 +6,7 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 
 - **Tools…** on the home screen puts every everyday tool in one place, and asks for a file when none is open. It is also in the command palette and the Pages menu.
 - New tools: pictures to PDF, pages to pictures (PNG or JPG), page numbers, watermark, add or remove a password, and save the text. They all work offline.
+- Page numbers and Watermark preview the current page as you choose. Tool sheets glide from one to the next, dropped files settle into place, and saving many pictures shows its progress.
 - Dropping pictures on the window offers to make a PDF of them.
 - Combined, extracted and newly made documents ask to be saved before they close.
 - Scanned documents are read by themselves, in the background, starting with the page you are on and the contents pages. Several pages are read at once with a faster model, so a book takes a fraction of the time, and each scan is read only once.

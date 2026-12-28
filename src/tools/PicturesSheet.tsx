@@ -3,7 +3,7 @@ import { useState } from "react";
 import { addFiles, FileOrder } from "../organize/FileOrder";
 import { pickPictures } from "../organize/files";
 import { closeSheet } from "../organize/Host";
-import { primaryButton, quietButton, Sheet, sheetButton, sheetTitle } from "../organize/Sheet";
+import { primaryButton, quietButton, Sheet, sheetButton, sheetTitle, WorkLabel } from "../organize/Sheet";
 import { Segmented } from "../ui/IconButton";
 import { picturesToPdf } from "./actions";
 import type { PaperSize } from "./engine";
@@ -48,7 +48,7 @@ export default function PicturesSheet({ initial }: { initial: File[] }) {
           Cancel
         </button>
         <button autoFocus disabled={busy || !files.length} className={primaryButton}>
-          {busy ? "Making…" : "Make PDF"}
+          <WorkLabel working={busy} idle="Make PDF" busy="Making…" />
         </button>
       </div>
     </Sheet>

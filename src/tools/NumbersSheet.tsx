@@ -5,6 +5,7 @@ import { primaryButton, quietButton, Sheet, sheetField, sheetTitle } from "../or
 import { useStore } from "../store";
 import { Segmented } from "../ui/IconButton";
 import { addPageNumbers } from "./actions";
+import { NumberMark, PagePreview } from "./PagePreview";
 import type { NumberSpec } from "./engine";
 
 export default function NumbersSheet() {
@@ -25,6 +26,7 @@ export default function NumbersSheet() {
     >
       <h2 className={sheetTitle}>Page numbers</h2>
       <p className="mt-1 text-[13px] text-ink-2">Added to the pages themselves. You can undo it.</p>
+      <PagePreview>{(_, index) => <NumberMark spec={spec} index={index} count={count} />}</PagePreview>
       <div className="mt-4 flex flex-col gap-2">
         <Segmented
           label="Style"

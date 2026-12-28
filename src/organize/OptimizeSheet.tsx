@@ -41,7 +41,7 @@ export default function OptimizeSheet() {
   return (
     <Sheet label="Reduce file size" onClose={closeSheet} onSubmit={() => void save()}>
       <h2 className={sheetTitle}>Reduce file size</h2>
-      <p className="mt-1 min-h-[38px] text-[13px] text-ink-2">
+      <p key={result ? "done" : "working"} className="mt-1 min-h-[38px] text-[13px] text-ink-2">
         {!result
           ? "Compressing…"
           : "error" in result
@@ -61,7 +61,7 @@ export default function OptimizeSheet() {
           {worth ? "Cancel" : "Done"}
         </button>
         {worth && (
-          <button autoFocus className={primaryButton}>
+          <button autoFocus className={`${primaryButton} animate-fade`}>
             Save copy…
           </button>
         )}

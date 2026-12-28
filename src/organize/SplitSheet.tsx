@@ -6,7 +6,7 @@ import { splitDocument } from "./actions";
 import { baseName } from "./files";
 import { closeSheet } from "./Host";
 import { parseRanges, span, type Part } from "./ranges";
-import { primaryButton, quietButton, Sheet, sheetField, sheetTitle } from "./Sheet";
+import { primaryButton, quietButton, Sheet, sheetField, sheetTitle, WorkLabel } from "./Sheet";
 
 type Mode = "every" | "ranges" | "bookmarks";
 
@@ -65,7 +65,7 @@ export default function SplitSheet() {
       <div className="mt-4">
         <Segmented label="Split by" value={mode} options={options} onChange={setMode} />
       </div>
-      <div className="mt-4 flex min-h-8 items-center gap-2 text-[13px] text-ink">
+      <div key={mode} className="mt-4 flex min-h-8 items-center gap-2 text-[13px] text-ink">
         {mode === "every" && (
           <>
             Every
@@ -96,14 +96,16 @@ export default function SplitSheet() {
         {mode === "bookmarks" && <span className="text-ink-2">One file per chapter in Contents.</span>}
       </div>
       <p className={`mt-3 min-h-[18px] text-[12px] ${problem ? "text-warn-text" : "text-ink-3"}`}>
-        {problem ?? `Makes ${named.length} files: ${named.slice(0, 2).map((p) => `“${p.name}”`).join(", ")}${named.length > 2 ? "…" : ""}`}
+        <span key={problem ? "problem" : "note"} className="animate-fade">
+          {problem ?? `Makes ${named.length} files: ${named.slice(0, 2).map((p) => `“${p.name}”`).join(", ")}${named.length > 2 ? "…" : ""}`}
+        </span>
       </p>
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" onClick={closeSheet} className={quietButton}>
           Cancel
         </button>
         <button disabled={busy || !!problem} className={primaryButton}>
-          {busy ? "Saving…" : "Split…"}
+          <WorkLabel working={busy} idle="Split…" busy="Saving…" />
         </button>
       </div>
     </Sheet>
