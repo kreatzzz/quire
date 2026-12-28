@@ -48,7 +48,7 @@ const DIRECT = /^image\/(jpeg|png|gif|bmp|tiff)$/;
 async function pictureBytes(f: File): Promise<ArrayBuffer> {
   if (DIRECT.test(f.type)) return f.arrayBuffer();
   const bitmap = await createImageBitmap(f).catch(() => {
-    throw new Error(`“${f.name}” isn't a picture Quire can read`);
+    throw new Error(/\.hei[cf]$/i.test(f.name) ? `This system can't read “${f.name}”. Save it as a JPG first.` : `“${f.name}” isn't a picture Quire can read`);
   });
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
