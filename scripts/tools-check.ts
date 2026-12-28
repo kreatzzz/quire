@@ -127,6 +127,36 @@ check("pictures upright, by camera orientation", [0, 1, 2, 3, 4].map(redSide).jo
 check("page takes the picture's shape", made.loadPage(0).getBounds()[2] === 842 && made.loadPage(3).getBounds()[3] === 842);
 const a4 = new mupdf.PDFDocument(await call<Uint8Array>("picturesToPdf", [{ name: "a", data: arrayBuffer(plain) }], "a4"));
 check("A4 turns to match a wide picture", a4.loadPage(0).getBounds().join() === "0,0,842,595");
+
+// A TIFF with a red page, a small preview of it, and a blue page
+function tiff(...dirs: { rgb: number[]; width: number; preview?: boolean }[]) {
+  const size = 2 + 10 * 12 + 4 + 6 + 3 * 64;
+  const v = new DataView(new ArrayBuffer(8 + dirs.length * size));
+  v.setUint32(0, 0x49492a00);
+  v.setUint32(4, 8, true);
+  dirs.forEach(({ rgb, width, preview }, i) => {
+    const at = 8 + i * size;
+    const bits = at + 2 + 10 * 12 + 4;
+    const tags = [[254, 4, 1, preview ? 1 : 0], [256, 3, 1, width], [257, 3, 1, 8], [258, 3, 3, bits], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, bits + 6], [277, 3, 1, 3], [278, 3, 1, 8], [279, 4, 1, width * 8 * 3]];
+    v.setUint16(at, tags.length, true);
+    tags.forEach(([tag, type, n, value], k) => {
+      const e = at + 2 + k * 12;
+      v.setUint16(e, tag, true);
+      v.setUint16(e + 2, type, true);
+      v.setUint32(e + 4, n, true);
+      v.setUint32(e + 8, value, true);
+    });
+    v.setUint32(bits - 4, i + 1 < dirs.length ? at + size : 0, true);
+    for (let c = 0; c < 3; c++) v.setUint16(bits + c * 2, 8, true);
+    for (let p = 0; p < width * 8 * 3; p++) v.setUint8(bits + 6 + p, rgb[p % 3]);
+  });
+  return v.buffer;
+}
+const scan = tiff({ rgb: [255, 0, 0], width: 8 }, { rgb: [255, 0, 0], width: 4, preview: true }, { rgb: [0, 0, 255], width: 8 });
+const scanned = new mupdf.PDFDocument(await call<Uint8Array>("picturesToPdf", [{ name: "scan.tif", data: scan }], "picture"));
+const colours = Array.from({ length: scanned.countPages() }, (_, i) => scanned.loadPage(i).toPixmap(mupdf.Matrix.scale(0.1, 0.1), mupdf.ColorSpace.DeviceRGB, false).getPixels().slice(0, 3).join());
+check("every page of a TIFF, without its previews", colours.join(" ") === "255,0,0 0,0,255", colours.join(" "));
+
 let bad = "";
 await call("picturesToPdf", [{ name: "notes.txt", data: new TextEncoder().encode("hello").buffer }], "a4").catch((e: Error) => (bad = e.message));
 check("says which file isn't a picture", bad.includes("notes.txt"), bad);

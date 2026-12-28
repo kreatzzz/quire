@@ -86,6 +86,33 @@ export function jpegOrientation(b: Uint8Array): number {
   return 1;
 }
 
+// Where each page of a TIFF starts. Scanners and fax software put several in one file.
+// Empty for other pictures.
+export function tiffPages(v: DataView): number[] {
+  const starts: number[] = [];
+  if (v.byteLength < 8) return starts;
+  const mark = v.getUint32(0);
+  const le = mark === 0x49492a00;
+  if (!le && mark !== 0x4d4d002a) return starts;
+  try {
+    const seen = new Set<number>();
+    for (let at = v.getUint32(4, le); at && !seen.has(at); ) {
+      seen.add(at);
+      const entries = v.getUint16(at, le);
+      let preview = false; // a smaller copy of another page
+      for (let k = 0; k < entries; k++) {
+        const entry = at + 2 + k * 12;
+        if (v.getUint16(entry, le) === 254) preview = (v.getUint32(entry + 8, le) & 1) === 1;
+      }
+      if (!preview) starts.push(at);
+      at = v.getUint32(at + 2 + entries * 12, le);
+    }
+  } catch {
+    /* cut short: keep the pages found */
+  }
+  return starts;
+}
+
 // Unit square → unit square for each orientation, as the first four numbers and offset of a matrix (y up).
 const TURN: Record<number, number[]> = {
   1: [1, 0, 0, 1, 0, 0],
@@ -101,8 +128,7 @@ const TURN: Record<number, number[]> = {
 export async function picturesToPdf(files: { name: string; data: ArrayBuffer }[], size: PaperSize): Promise<Uint8Array> {
   const doc = new mupdf.PDFDocument();
   try {
-    for (const { name, data } of files) {
-      const bytes = new Uint8Array(data);
+    const add = (name: string, bytes: Uint8Array) => {
       let image: mupdf.Image;
       let ref: mupdf.PDFObject;
       try {
@@ -126,6 +152,17 @@ export async function picturesToPdf(files: { name: string; data: ArrayBuffer }[]
       res.put("XObject", xobjects);
       const place = `${num(dw)} 0 0 ${num(dh)} ${num((w - dw) / 2)} ${num((h - dh) / 2)} cm`;
       doc.insertPage(-1, doc.addPage([0, 0, w, h], 0, res, `q ${place} ${TURN[o].join(" ")} cm /Im Do Q`));
+    };
+    for (const { name, data } of files) {
+      const view = new DataView(data);
+      const pages = tiffPages(view);
+      if (pages.length < 2) add(name, new Uint8Array(data));
+      // MuPDF reads the page the header points at, so point it at each in turn.
+      else
+        for (const at of pages) {
+          view.setUint32(4, at, view.getUint8(0) === 0x49);
+          add(name, new Uint8Array(data));
+        }
     }
     return doc.saveToBuffer("garbage,compress").asUint8Array().slice();
   } finally {
