@@ -9,13 +9,16 @@ Notable changes to Quire. The format follows [Keep a Changelog](https://keepacha
 - Page numbers and Watermark preview the current page as you choose. Tool sheets glide from one to the next, dropped files settle into place, and saving many pictures shows its progress.
 - Dropping pictures on the window offers to make a PDF of them.
 - Combined, extracted and newly made documents ask to be saved before they close.
+- Esc closes every tool sheet, also when nothing in it is selected.
+
+## [0.1.2]
+
 - Scanned documents are read by themselves, in the background, starting with the page you are on and the contents pages. Several pages are read at once with a faster model, so a book takes a fraction of the time, and each scan is read only once.
 - Text recognition comes with Quire: English needs no download. Other languages download once, when you choose them under **Text recognition…**.
 - Reading a scan no longer marks the document as edited or adds to Undo. Saving a copy still includes the text, except in signed files.
 - Contents found in the text nest parts, chapters and sections properly, keep part titles that have no page number, and cope with numbers that a scan garbles.
 - The desktop app no longer asks "Allow this site to view and copy…" when you reopen a recent document. Documents opened with an earlier version have to be chosen once more.
 - The desktop app asks once whether to become your PDF app. macOS and Linux switch right away; Windows opens Settings, where you confirm it. **Make Quire your PDF app** on the home screen does the same at any time.
-- Esc closes every tool sheet, also when nothing in it is selected.
 - **Fixed: saving twice could damage the file.** Saving or printing, then editing and saving again without reopening, wrote a damaged file that could be missing edits. Undo after a save could bring back edits you had removed, and signing after printing could leave edits out.
 - The desktop app asks about unsaved edits before its window closes. It closed without asking before.
 - A save that fails says so and keeps the document open. "Unsaved" no longer clears after printing or saving a flattened copy.
@@ -48,6 +51,7 @@ The first release.
 - **Tools:** text recognition, document compare and read aloud.
 - **Apps:** Windows, macOS and Linux installers, and an installable web app that works offline.
 
-[Unreleased]: https://github.com/kreatzzz/quire/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/kreatzzz/quire/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/kreatzzz/quire/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/kreatzzz/quire/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/kreatzzz/quire/releases/tag/v0.1.0
