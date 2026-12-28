@@ -137,7 +137,7 @@ async function remember(id: number, name: string, size: number, handle?: FileRef
     try {
       const bmp = await engine.render(0, 240 / info.pages[0].width, null);
       const c = new OffscreenCanvas(bmp.width, bmp.height);
-      c.getContext("2d")!.drawImage(bmp, 0, 0);
+      c.getContext("2d", { willReadFrequently: true })!.drawImage(bmp, 0, 0); // at once (see viewer/paint.ts)
       bmp.close();
       await putRecent({ ...entry, thumb: await c.convertToBlob({ type: "image/jpeg", quality: 0.8 }) });
     } catch {

@@ -5,6 +5,7 @@ import { deletePages, lastMove, movePages, rotatePages } from "../../organize/ac
 import { documentItems, PageMenu, pageItems } from "../../organize/PageMenu";
 import { getOrg, setOrg, useOrg } from "../../organize/state";
 import { get, useStore, viewer } from "../../store";
+import { paint } from "../../viewer/paint";
 import { schedule } from "../../viewer/scheduler";
 import { IconButton } from "../IconButton";
 import { PanelHeader } from "./PanelHeader";
@@ -48,10 +49,7 @@ const Thumb = memo(function Thumb({
       const bmp = await engine.render(index, (THUMB_W * devicePixelRatio) / w, null);
       const c = ref.current;
       if (!c) return bmp.close();
-      c.width = bmp.width;
-      c.height = bmp.height;
-      c.getContext("2d")!.drawImage(bmp, 0, 0);
-      bmp.close();
+      paint(c, bmp);
     });
   }, [seen, index, w, rev]);
 

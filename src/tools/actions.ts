@@ -51,7 +51,8 @@ async function pictureBytes(f: File): Promise<ArrayBuffer> {
     throw new Error(/\.hei[cf]$/i.test(f.name) ? `This system can't read “${f.name}”. Save it as a JPG first.` : `“${f.name}” isn't a picture Quire can read`);
   });
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+  // Drawn at once, before the bitmap goes (see viewer/paint.ts).
+  canvas.getContext("2d", { willReadFrequently: true })!.drawImage(bitmap, 0, 0);
   bitmap.close();
   return (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer();
 }

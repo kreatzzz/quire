@@ -8,6 +8,7 @@ import { FormLayer } from "./FormLayer";
 import { quadBox } from "./geometry";
 import { Interaction } from "./Interaction";
 import { PageMarks } from "../markup/PageMarks";
+import { paint } from "./paint";
 import { schedule } from "./scheduler";
 
 // Above this many pixels per page we render a low-res base plus a sharp tile
@@ -32,10 +33,7 @@ interface Props {
 
 function draw(canvas: HTMLCanvasElement | null, bmp: ImageBitmap) {
   if (!canvas) return bmp.close();
-  canvas.width = bmp.width;
-  canvas.height = bmp.height;
-  canvas.getContext("2d")!.drawImage(bmp, 0, 0);
-  bmp.close();
+  paint(canvas, bmp);
   markPaint();
 }
 

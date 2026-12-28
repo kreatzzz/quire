@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import { useStore } from "../store";
+import { paint } from "../viewer/paint";
 import { schedule } from "../viewer/scheduler";
 import type { NumberSpec } from "./engine";
 
@@ -26,10 +27,7 @@ export function PagePreview({ children }: { children: (page: PreviewPage, index:
         const bmp = await engine.render(index, scale * devicePixelRatio, null);
         const c = canvas.current;
         if (!c) return bmp.close();
-        c.width = bmp.width;
-        c.height = bmp.height;
-        c.getContext("2d")!.drawImage(bmp, 0, 0);
-        bmp.close();
+        paint(c, bmp);
         setDrawn(true);
       }),
     [index, scale],
