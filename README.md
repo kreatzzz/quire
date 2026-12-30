@@ -84,7 +84,7 @@ For the desktop app, tests and project layout, see the [development guide](docs/
 
 ## Contributing
 
-Bug reports and pull requests are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems [privately](SECURITY.md).
+You don't need to write code to help: report a bug, suggest an idea, or tell us how Quire runs on your computer. [CONTRIBUTING.md](CONTRIBUTING.md) shows where to start and lists some gaps that are open to anyone. Please report security problems [privately](SECURITY.md).
 
 ## Licence
 
